@@ -1,3 +1,4 @@
+import java.io.File
 import java.util.Properties
 
 plugins {
@@ -114,4 +115,24 @@ dependencies {
   androidTestImplementation(libs.androidx.test.ext.junit)
   androidTestImplementation(libs.androidx.test.runner)
   androidTestImplementation(libs.androidx.test.espresso.core)
+}
+
+// Keep only the pruned SF Symbols catalog (app/src/main/assets/glasmio/sfcompose/)
+// and drop the unused 72 MB of AAR shards (1.sfc..72.sfc) during asset merge.
+tasks.configureEach {
+  if (name.startsWith("merge") && name.endsWith("Assets")) {
+    doLast {
+      val keep = setOf("0.sfc", "index.sfc", "names.sfc")
+      outputs.files.forEach { dir ->
+        val sfDir = File(dir, "glasmio/sfcompose")
+        if (sfDir.isDirectory) {
+          sfDir.listFiles()?.forEach { file ->
+            if (file.name.endsWith(".sfc") && file.name !in keep) {
+              file.delete()
+            }
+          }
+        }
+      }
+    }
+  }
 }
