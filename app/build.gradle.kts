@@ -15,14 +15,18 @@ val keystoreProps = Properties().apply {
 
 android {
   namespace = "com.salihkartal.vakit"
-  compileSdk = 36
+  compileSdk {
+    version = release(37) {
+      minorApiLevel = 1
+    }
+  }
 
   defaultConfig {
     applicationId = "com.salihkartal.vakit"
-    minSdk = 26
-    targetSdk = 36
-    versionCode = 3
-    versionName = "1.1.0"
+    minSdk = 31
+    targetSdk = 37
+    versionCode = 4
+    versionName = "2.0.0"
   }
 
   signingConfigs {
@@ -48,8 +52,8 @@ android {
   }
 
   compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
   }
 
   buildFeatures {
@@ -68,7 +72,7 @@ android {
 
 kotlin {
   compilerOptions {
-    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
   }
 }
 
@@ -88,12 +92,13 @@ dependencies {
   implementation(libs.androidx.datastore.preferences)
   implementation(libs.kotlinx.serialization.json)
 
-  // Compose
+  // Compose & Glasmio (iOS 27 Liquid Glass UI Framework)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.material.icons.extended)
-  implementation(libs.haze)
+  implementation(libs.glasmio.scaffold)
+  implementation(libs.glasmio.preference)
 
   // Tooling
   debugImplementation(libs.androidx.compose.ui.tooling)

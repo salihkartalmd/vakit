@@ -11,12 +11,9 @@ import com.salihkartal.vakit.data.VakitReducer
 import com.salihkartal.vakit.data.VakitRepository
 import com.salihkartal.vakit.data.VakitState
 import com.salihkartal.vakit.notification.ReminderScheduler
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -25,7 +22,7 @@ import java.time.LocalDate
 
 enum class VakitTab(val label: String) {
     TODAY("Bugün"),
-    QAZA("Kaza Havuzu"),
+    QAZA("Kaza"),
     SETTINGS("Ayarlar"),
 }
 
@@ -42,16 +39,12 @@ sealed interface UndoRecord {
     ) : UndoRecord
 }
 
-data class SnackbarEvent(
-    val message: String,
-    val showUndo: Boolean = false,
-)
-
 data class VakitUiState(
     val state: VakitState = VakitState(),
     val selectedDate: LocalDate = LocalDate.now(),
     val todayDate: LocalDate = LocalDate.now(),
     val canUndoSwipe: Boolean = false,
+    val canUndoQaza: Boolean = false,
     val isLoaded: Boolean = false,
 ) {
     val selectedDateIso: String get() = selectedDate.toString()
@@ -86,12 +79,14 @@ internal fun buildVakitUiState(
     val hasSwipeUndoForDay = undoStack.any {
         it is UndoRecord.SwipeUndo && it.dateIso == selectedIso
     } || state.pendingPrayersFor(selectedIso).size < PrayerType.ordered.size
+    val hasQazaUndo = undoStack.any { it is UndoRecord.QazaCompletionUndo }
 
     return VakitUiState(
         state = state,
         selectedDate = effectiveSelectedDate,
         todayDate = today,
         canUndoSwipe = hasSwipeUndoForDay,
+        canUndoQaza = hasQazaUndo,
         isLoaded = isLoaded,
     )
 }
@@ -102,9 +97,6 @@ class VakitViewModel(application: Application) : AndroidViewModel(application) {
     private val selectedDateFlow = MutableStateFlow(LocalDate.now())
     private val undoStackFlow = MutableStateFlow<List<UndoRecord>>(emptyList())
     private val isLoadedFlow = MutableStateFlow(false)
-
-    private val _snackbarEvents = MutableSharedFlow<SnackbarEvent>(extraBufferCapacity = 4)
-    val snackbarEvents: SharedFlow<SnackbarEvent> = _snackbarEvents.asSharedFlow()
 
     val uiState: StateFlow<VakitUiState> = combine(
         repository.stateFlow,
@@ -182,14 +174,6 @@ class VakitViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (!changed) return@launch
             pushUndo(UndoRecord.SwipeUndo(dateIso, prayer, before))
-            if (!prayed) {
-                _snackbarEvents.tryEmit(
-                    SnackbarEvent(
-                        message = "${prayer.displayName} kaza havuzuna eklendi (+1)",
-                        showUndo = true,
-                    ),
-                )
-            }
         }
     }
 
@@ -213,12 +197,6 @@ class VakitViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (!changed) return@launch
             pushUndo(UndoRecord.SwipeUndo(dateIso, prayer, before))
-            val msg = when (newStatus) {
-                PrayerStatus.PRAYED -> "${prayer.displayName} kılındı olarak güncellendi"
-                PrayerStatus.MISSED -> "${prayer.displayName} kaza havuzuna eklendi"
-                PrayerStatus.PENDING -> "${prayer.displayName} tekrar sıraya alındı"
-            }
-            _snackbarEvents.tryEmit(SnackbarEvent(msg, showUndo = true))
         }
     }
 
@@ -248,28 +226,41 @@ class VakitViewModel(application: Application) : AndroidViewModel(application) {
                         record.previousStatus,
                     )
                 }
-                _snackbarEvents.tryEmit(
-                    SnackbarEvent("${record.prayer.displayName} kartı geri alındı"),
-                )
             } else {
-                // Fallback: revert the most recent non-pending prayer in order for the viewed day
-                var revertedPrayer: PrayerType? = null
                 repository.updateState { state ->
                     val lastCompleted = PrayerType.ordered.lastOrNull {
                         state.statusFor(dateIso, it) != PrayerStatus.PENDING
                     }
-                    revertedPrayer = lastCompleted
                     if (lastCompleted != null) {
                         VakitReducer.setPrayerStatus(state, dateIso, lastCompleted, PrayerStatus.PENDING)
                     } else {
                         state
                     }
                 }
-                revertedPrayer?.let { prayer ->
-                    _snackbarEvents.tryEmit(
-                        SnackbarEvent("${prayer.displayName} kartı geri alındı"),
-                    )
+            }
+        }
+    }
+
+    fun undoLastQazaCompletion() {
+        viewModelScope.launch {
+            var popped: UndoRecord.QazaCompletionUndo? = null
+            undoStackFlow.update { stack ->
+                popped = null
+                val matchingIndex = stack.indexOfLast { it is UndoRecord.QazaCompletionUndo }
+                if (matchingIndex >= 0) {
+                    popped = stack[matchingIndex] as UndoRecord.QazaCompletionUndo
+                    stack.toMutableList().apply { removeAt(matchingIndex) }
+                } else {
+                    stack
                 }
+            }
+            val record = popped ?: return@launch
+            repository.updateState { current ->
+                VakitReducer.undoQazaCompletion(
+                    current,
+                    record.decremented,
+                    record.dateIso,
+                )
             }
         }
     }
@@ -323,12 +314,6 @@ class VakitViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (actual == 0) return@launch
             pushUndo(UndoRecord.QazaCompletionUndo(todayIso, mapOf(prayer to actual)))
-            _snackbarEvents.tryEmit(
-                SnackbarEvent(
-                    message = "${prayer.displayName} kazasından -$actual düşüldü",
-                    showUndo = true,
-                ),
-            )
         }
     }
 
@@ -344,12 +329,6 @@ class VakitViewModel(application: Application) : AndroidViewModel(application) {
             val total = decremented.values.sum()
             if (total > 0) {
                 pushUndo(UndoRecord.QazaCompletionUndo(todayIso, decremented))
-                _snackbarEvents.tryEmit(
-                    SnackbarEvent(
-                        message = "1 tam gün kaza düşüldü (-$total vakit)",
-                        showUndo = true,
-                    ),
-                )
             }
         }
     }
@@ -359,9 +338,6 @@ class VakitViewModel(application: Application) : AndroidViewModel(application) {
             repository.updateState { current ->
                 VakitReducer.setQazaCount(current, prayer, exactCount)
             }
-            _snackbarEvents.tryEmit(
-                SnackbarEvent("${prayer.displayName} kaza sayısı ${exactCount.coerceAtLeast(0)} yapıldı"),
-            )
         }
     }
 
@@ -370,12 +346,6 @@ class VakitViewModel(application: Application) : AndroidViewModel(application) {
             repository.updateState { current ->
                 VakitReducer.applyCalculatedQaza(current, additions, mode)
             }
-            val total = additions.values.sum()
-            val msg = when (mode) {
-                QazaApplyMode.ADD_TO_POOL -> "Kaza havuzuna $total vakit eklendi"
-                QazaApplyMode.REPLACE_POOL -> "Kaza havuzu $total vakit olarak güncellendi"
-            }
-            _snackbarEvents.tryEmit(SnackbarEvent(msg))
         }
     }
 
@@ -412,8 +382,6 @@ class VakitViewModel(application: Application) : AndroidViewModel(application) {
                     minute = updated.reminderMinute,
                 )
             }
-            val formatted = "%02d:%02d".format(updated.reminderHour, updated.reminderMinute)
-            _snackbarEvents.tryEmit(SnackbarEvent("Akşam hatırlatması $formatted olarak ayarlandı"))
         }
     }
 
@@ -426,18 +394,11 @@ class VakitViewModel(application: Application) : AndroidViewModel(application) {
     fun sendTestNotification(): Boolean {
         val state = uiState.value.state
         val pending = state.pendingPrayersFor(LocalDate.now().toString()).size
-        val sent = ReminderScheduler.showReminderNotification(
+        return ReminderScheduler.showReminderNotification(
             context = getApplication(),
             pendingCount = pending,
             isTest = true,
         )
-        _snackbarEvents.tryEmit(
-            SnackbarEvent(
-                if (sent) "Test bildirimi gönderildi"
-                else "Bildirim izni verilmedi; ayarlardan izin ver",
-            ),
-        )
-        return sent
     }
 
     fun setThemeMode(mode: ThemeMode) {
@@ -461,7 +422,6 @@ class VakitViewModel(application: Application) : AndroidViewModel(application) {
             undoStackFlow.update { stack ->
                 stack.filterNot { it is UndoRecord.SwipeUndo && it.dateIso == dateIso }
             }
-            _snackbarEvents.tryEmit(SnackbarEvent("Günün kartları sıfırlandı"))
         }
     }
 

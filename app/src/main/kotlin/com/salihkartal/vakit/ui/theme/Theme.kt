@@ -1,76 +1,23 @@
 package com.salihkartal.vakit.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.salihkartal.vakit.data.ThemeMode
-
-private val LightColors = lightColorScheme(
-    primary = LightPrimary,
-    onPrimary = LightOnPrimary,
-    primaryContainer = LightPrimaryContainer,
-    onPrimaryContainer = LightOnPrimaryContainer,
-    secondary = LightSecondary,
-    onSecondary = LightOnSecondary,
-    secondaryContainer = LightSecondaryContainer,
-    onSecondaryContainer = LightOnSecondaryContainer,
-    tertiary = LightTertiary,
-    onTertiary = LightOnTertiary,
-    background = LightBackground,
-    onBackground = LightTextPrimary,
-    surface = LightSurface,
-    onSurface = LightTextPrimary,
-    surfaceVariant = LightSurfaceVariant,
-    onSurfaceVariant = LightTextSecondary,
-    surfaceContainerLowest = LightSurface,
-    surfaceContainerLow = LightSurfaceContainerLow,
-    surfaceContainer = LightSurfaceContainer,
-    surfaceContainerHigh = LightSurfaceContainerHigh,
-    surfaceContainerHighest = LightSurfaceVariant,
-    outline = LightOutline,
-    outlineVariant = LightOutline.copy(alpha = 0.58f),
-    error = MissedTerracottaLight,
-    onError = Color(0xFFFFFDFA),
-    errorContainer = Color(0xFFF7DFD9),
-    onErrorContainer = Color(0xFF5D1E13),
-)
-
-private val DarkColors = darkColorScheme(
-    primary = DarkPrimary,
-    onPrimary = DarkOnPrimary,
-    primaryContainer = DarkPrimaryContainer,
-    onPrimaryContainer = DarkOnPrimaryContainer,
-    secondary = DarkSecondary,
-    onSecondary = DarkOnSecondary,
-    secondaryContainer = DarkSecondaryContainer,
-    onSecondaryContainer = DarkOnSecondaryContainer,
-    tertiary = DarkTertiary,
-    onTertiary = DarkOnTertiary,
-    background = DarkBackground,
-    onBackground = DarkTextPrimary,
-    surface = DarkSurface,
-    onSurface = DarkTextPrimary,
-    surfaceVariant = DarkSurfaceVariant,
-    onSurfaceVariant = DarkTextSecondary,
-    surfaceContainerLowest = DarkBackground,
-    surfaceContainerLow = DarkSurfaceContainerLow,
-    surfaceContainer = DarkSurfaceContainer,
-    surfaceContainerHigh = DarkSurfaceContainerHigh,
-    surfaceContainerHighest = DarkSurfaceVariant,
-    outline = DarkOutline,
-    outlineVariant = DarkOutline.copy(alpha = 0.56f),
-    error = MissedTerracottaDark,
-    onError = Color(0xFF3E120A),
-    errorContainer = Color(0xFF552119),
-    onErrorContainer = Color(0xFFFFDAD2),
-)
+import io.github.neoruaa.glasmio.core.GlassAppearance
+import io.github.neoruaa.glasmio.core.GlasmioTheme
+import io.github.neoruaa.glasmio.core.defaultGlassColors
+import io.github.neoruaa.glasmio.core.glasmioColorScheme
+import io.github.neoruaa.glasmio.core.glasmioTypography
 
 val LocalIsDarkTheme = staticCompositionLocalOf { false }
+
+// Native iOS 27 refined emerald accent (light & dark)
+val VakitIosAccentLight = Color(0xFF147A58)
+val VakitIosAccentDark = Color(0xFF32D79B)
 
 @Composable
 fun VakitTheme(
@@ -84,10 +31,22 @@ fun VakitTheme(
         ThemeMode.DARK -> true
     }
 
+    val accent = if (useDark) VakitIosAccentDark else VakitIosAccentLight
+    val colorScheme = remember(useDark, accent) {
+        glasmioColorScheme(isDark = useDark, accent = accent)
+    }
+    val glassColors = remember(useDark, accent) {
+        defaultGlassColors(isDark = useDark, accent = accent)
+    }
+    val typography = remember { glasmioTypography() }
+
     CompositionLocalProvider(LocalIsDarkTheme provides useDark) {
-        MaterialTheme(
-            colorScheme = if (useDark) DarkColors else LightColors,
-            typography = VakitTypography,
+        GlasmioTheme(
+            isDark = useDark,
+            colorScheme = colorScheme,
+            typography = typography,
+            colors = glassColors,
+            appearance = GlassAppearance(),
             content = content,
         )
     }
