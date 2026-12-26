@@ -7,7 +7,7 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%2012%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Liquid%20Glass-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![Version](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v2.0.0-147A58?style=flat-square)](https://github.com/salihkartalmd/vakit/releases)
+[![Version](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v1.2.0-147A58?style=flat-square)](https://github.com/salihkartalmd/vakit/releases)
 
 *Altı vakit için yaşayan gökyüzü kartları, dokunmaya duyarlı 3B kaydırma fiziği, otomatik senkronize kaza havuzu ve tamamen çevrimdışı, reklamsız bir deneyim.*
 
