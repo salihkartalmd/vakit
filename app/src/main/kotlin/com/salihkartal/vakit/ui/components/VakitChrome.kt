@@ -236,14 +236,14 @@ fun VakitRightVerticalNavigationBar(
     val capsuleShape = remember { ContinuousRoundedRectangle(36.dp) }
     val pillShape = remember { ContinuousRoundedRectangle(30.dp) }
     val indicatorFill = if (isDark) {
-        Color.White.copy(alpha = 0.14f)
+        Color.White.copy(alpha = 0.16f)
     } else {
         Color.Black.copy(alpha = 0.075f)
     }
     val indicatorBorder = if (isDark) {
-        Color.White.copy(alpha = 0.16f)
+        Color.White.copy(alpha = 0.22f)
     } else {
-        Color.White.copy(alpha = 0.65f)
+        Color.White.copy(alpha = 0.72f)
     }
 
     Box(
@@ -306,7 +306,7 @@ fun VakitRightVerticalNavigationBar(
                         )
                     },
             ) {
-                // Smoothly sliding glass selection pill driven purely in graphicsLayer (zero recomposition)
+                // Smoothly sliding Liquid Glass selection lens driven purely in graphicsLayer
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -390,8 +390,8 @@ enum class ProgressiveEdge {
 }
 
 /**
- * Silky multi-layer edge softener combining Glasmio's progressive backdrop blur (when active)
- * with a cubic-eased multi-stop atmospheric scrim so no screen edge ever shows a hard line.
+ * Pure progressive blur edge softener paired with an ultra-light atmospheric edge whisper
+ * (never an opaque scrim — preserves real transparent Liquid Glass refraction behind nav chrome).
  */
 @Composable
 fun VakitProgressiveEdgeVeil(
@@ -402,14 +402,12 @@ fun VakitProgressiveEdgeVeil(
     modifier: Modifier = Modifier,
     blurAlpha: Float = 1f,
 ) {
-    val veilBrush = remember(edge, surfaceColor) {
+    val whisperBrush = remember(edge, surfaceColor) {
         when (edge) {
             ProgressiveEdge.TOP -> Brush.verticalGradient(
                 colorStops = arrayOf(
-                    0.00f to surfaceColor.copy(alpha = 0.92f),
-                    0.34f to surfaceColor.copy(alpha = 0.68f),
-                    0.62f to surfaceColor.copy(alpha = 0.32f),
-                    0.84f to surfaceColor.copy(alpha = 0.08f),
+                    0.00f to surfaceColor.copy(alpha = 0.24f),
+                    0.48f to surfaceColor.copy(alpha = 0.08f),
                     1.00f to Color.Transparent,
                 ),
             )
@@ -417,20 +415,15 @@ fun VakitProgressiveEdgeVeil(
             ProgressiveEdge.BOTTOM -> Brush.verticalGradient(
                 colorStops = arrayOf(
                     0.00f to Color.Transparent,
-                    0.18f to surfaceColor.copy(alpha = 0.08f),
-                    0.42f to surfaceColor.copy(alpha = 0.34f),
-                    0.72f to surfaceColor.copy(alpha = 0.72f),
-                    1.00f to surfaceColor.copy(alpha = 0.94f),
+                    0.56f to surfaceColor.copy(alpha = 0.06f),
+                    1.00f to surfaceColor.copy(alpha = 0.22f),
                 ),
             )
 
             ProgressiveEdge.END -> Brush.horizontalGradient(
                 colorStops = arrayOf(
                     0.00f to Color.Transparent,
-                    0.22f to surfaceColor.copy(alpha = 0.10f),
-                    0.50f to surfaceColor.copy(alpha = 0.38f),
-                    0.78f to surfaceColor.copy(alpha = 0.74f),
-                    1.00f to surfaceColor.copy(alpha = 0.94f),
+                    1.00f to Color.Transparent,
                 ),
             )
         }
@@ -450,7 +443,7 @@ fun VakitProgressiveEdgeVeil(
     Box(
         modifier = modifier
             .then(blurModifier)
-            .background(veilBrush),
+            .background(whisperBrush),
     )
 }
 

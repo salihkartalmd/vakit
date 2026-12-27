@@ -40,24 +40,13 @@ fun VakitTheme(
     }
     val typography = remember { glasmioTypography() }
 
-    val glassAppearance = remember {
-        // Keep real frosted glass backdrop blur enabled (reduceTransparency = false) while
-        // disabling the multi-pass AGSL per-frame lens-refraction mip atlas on sliding thumbs
-        // (nav bar, switches, segmented controls, sliders) for locked high-FPS touch response.
-        GlassAppearance(
-            liquidGlassEnabled = false,
-            reduceTransparency = false,
-            glassDiffusion = 0.55f,
-        )
-    }
-
     CompositionLocalProvider(LocalIsDarkTheme provides useDark) {
         GlasmioTheme(
             isDark = useDark,
             colorScheme = colorScheme,
             typography = typography,
             colors = glassColors,
-            appearance = glassAppearance,
+            appearance = GlassAppearance(),
             content = content,
         )
     }

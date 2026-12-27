@@ -52,6 +52,7 @@ private class ScenePaths {
     val p2 = Path()
     val p3 = Path()
     val star = Path()
+    val cloud = Path()
     val crescentOuter = Path()
     val crescentCut = Path()
     val crescentResult = Path()
