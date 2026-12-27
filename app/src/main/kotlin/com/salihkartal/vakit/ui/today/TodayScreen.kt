@@ -775,13 +775,16 @@ private fun TodayIosDeckPane(
     val cardWidthPx = cardSizePx.width.toFloat().coerceAtLeast(with(density) { 280.dp.toPx() })
     val cardHeightPx = cardSizePx.height.toFloat().coerceAtLeast(with(density) { 340.dp.toPx() })
 
-    val topTransform = computeCardDragTransform(
-        offsetX = offsetX.value,
-        offsetY = offsetY.value,
-        grabAnchorY = grabAnchorY,
-        cardWidthPx = cardWidthPx,
-        swipeThresholdPx = swipeThresholdPx,
-    )
+    // Compute drag transform lazily inside graphicsLayer / Canvas lambdas (zero drag recompositions!)
+    val readTransform = {
+        computeCardDragTransform(
+            offsetX = offsetX.value,
+            offsetY = offsetY.value,
+            grabAnchorY = grabAnchorY,
+            cardWidthPx = cardWidthPx,
+            swipeThresholdPx = swipeThresholdPx,
+        )
+    }
 
     fun triggerCommit(prayed: Boolean, velocityX: Float = 0f, velocityY: Float = 0f) {
         if (isCommitting) return
@@ -836,11 +839,6 @@ private fun TodayIosDeckPane(
                 val cardKey = "${deck.dateIso}:${prayer.name}"
 
                 key(cardKey) {
-                    val pose = computeStackCardPose(
-                        depth = depth,
-                        dragProgress = topTransform.dragProgress,
-                        isLandscape = isLandscape,
-                    )
                     val totalIndex = PrayerType.ordered.indexOf(prayer) + 1
                     val cardShape = ContinuousRoundedRectangle(32.dp)
 
@@ -848,13 +846,14 @@ private fun TodayIosDeckPane(
                         Modifier
                             .onSizeChanged { cardSizePx = it }
                             .graphicsLayer {
+                                val transform = readTransform()
                                 translationX = offsetX.value
                                 translationY = offsetY.value
-                                rotationZ = topTransform.rotationZDeg
-                                rotationY = topTransform.rotationYDeg
-                                rotationX = topTransform.rotationXDeg
-                                scaleX = topTransform.scale
-                                scaleY = topTransform.scale
+                                rotationZ = transform.rotationZDeg
+                                rotationY = transform.rotationYDeg
+                                rotationX = transform.rotationXDeg
+                                scaleX = transform.scale
+                                scaleY = transform.scale
                                 cameraDistance = 14f * density.density
                             }
                             .pointerInput(cardKey, swipeThresholdPx) {
@@ -965,6 +964,11 @@ private fun TodayIosDeckPane(
                             }
                     } else {
                         Modifier.graphicsLayer {
+                            val pose = computeStackCardPose(
+                                depth = depth,
+                                dragProgress = readTransform().dragProgress,
+                                isLandscape = isLandscape,
+                            )
                             translationX = pose.translationXDp.dp.toPx()
                             translationY = pose.translationYDp.dp.toPx()
                             rotationZ = pose.rotationZDeg
@@ -980,7 +984,8 @@ private fun TodayIosDeckPane(
                         totalPrayers = PrayerType.ordered.size,
                         isDark = isDark,
                         isLandscape = isLandscape,
-                        dragTransform = if (isTop) topTransform else null,
+                        isTopCard = isTop,
+                        transformProvider = if (isTop) readTransform else null,
                         prayedColor = prayedColor,
                         missedColor = missedColor,
                         shape = cardShape,
@@ -1154,69 +1159,72 @@ private fun IosPrayerDeckCard(
     totalPrayers: Int,
     isDark: Boolean,
     isLandscape: Boolean,
-    dragTransform: CardDragTransform?,
+    isTopCard: Boolean,
+    transformProvider: (() -> CardDragTransform)?,
     prayedColor: Color,
     missedColor: Color,
     shape: ContinuousRoundedRectangle,
     modifier: Modifier = Modifier,
 ) {
     val textStyles = GlasmioTheme.textStyles
-    val rightStrength = dragTransform?.rightStrength ?: 0f
-    val leftStrength = dragTransform?.leftStrength ?: 0f
-    val normalizedX = dragTransform?.normalizedDragX ?: 0f
-    val normalizedY = dragTransform?.normalizedDragY ?: 0f
+    val palette = remember(prayer, isDark) { prayer.palette(isDark) }
+    val rimBrush = remember(isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = if (isDark) 0.16f else 0.45f),
+                Color.White.copy(alpha = if (isDark) 0.04f else 0.12f),
+                Color.Transparent,
+            ),
+        )
+    }
 
     Box(
         modifier = modifier
             .shadow(
-                elevation = if (isDark) 18.dp else 12.dp,
+                elevation = if (isDark) 20.dp else 14.dp,
                 shape = shape,
                 clip = false,
-                ambientColor = Color.Black.copy(alpha = if (isDark) 0.50f else 0.16f),
-                spotColor = Color.Black.copy(alpha = if (isDark) 0.62f else 0.22f),
+                ambientColor = if (isDark) Color.Black.copy(alpha = 0.56f) else palette.accent.copy(alpha = 0.22f),
+                spotColor = if (isDark) Color.Black.copy(alpha = 0.68f) else palette.accent.copy(alpha = 0.28f),
             )
             .clip(shape)
             .border(
-                width = 0.8.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = 0.42f),
-                        Color.White.copy(alpha = 0.12f),
-                        Color.White.copy(alpha = 0.06f),
-                    ),
-                ),
+                width = 0.65.dp,
+                brush = rimBrush,
                 shape = shape,
             ),
     ) {
-        // Parallax living celestial canvas
+        // Brand-new distinct Light/Dark animation-style vector artwork (only top card animates)
         PrayerCelestialCanvas(
             prayer = prayer,
-            normalizedDragX = normalizedX,
-            normalizedDragY = normalizedY,
+            dragXProvider = { transformProvider?.invoke()?.normalizedDragX ?: 0f },
+            dragYProvider = { transformProvider?.invoke()?.normalizedDragY ?: 0f },
             isDark = isDark,
             isLandscapeCard = isLandscape,
+            animate = isTopCard,
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Subtle directional feedback tint during drag
-        if (rightStrength > 0.01f || leftStrength > 0.01f) {
-            val tint = if (rightStrength >= leftStrength) prayedColor else missedColor
-            val alpha = maxOf(rightStrength, leftStrength) * 0.24f
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(tint.copy(alpha = alpha)),
-            )
+        // Subtle directional feedback wash during drag — drawn in draw phase (zero recomposition)
+        if (transformProvider != null) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val t = transformProvider()
+                val strength = maxOf(t.rightStrength, t.leftStrength)
+                if (strength > 0.01f) {
+                    val tint = if (t.rightStrength >= t.leftStrength) prayedColor else missedColor
+                    drawRect(color = tint.copy(alpha = strength * 0.22f))
+                }
+            }
         }
 
-        // Card foreground content with iOS 27 glass pills and clean typography
+        // Card foreground content with soft frosted pills and high-contrast mode-aware typography
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(if (isLandscape) 18.dp else 24.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Top bar inside card: SF Symbol pill + prayer sequence pill
+            // Top bar inside card: soft translucent sequence pill + live swipe stamp
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1225,8 +1233,12 @@ private fun IosPrayerDeckCard(
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.18f))
-                        .border(0.75.dp, Color.White.copy(alpha = 0.34f), CircleShape)
+                        .background(palette.pillContainer.copy(alpha = if (isDark) 0.42f else 0.52f))
+                        .border(
+                            width = 0.5.dp,
+                            color = Color.White.copy(alpha = if (isDark) 0.16f else 0.45f),
+                            shape = CircleShape,
+                        )
                         .padding(horizontal = 12.dp, vertical = 7.dp),
                 ) {
                     Row(
@@ -1237,58 +1249,46 @@ private fun IosPrayerDeckCard(
                             systemName = prayer.sfSymbolName(),
                             contentDescription = null,
                             size = 15.dp,
-                            tint = Color.White,
+                            tint = palette.pillContent,
                             weight = FontWeight.Medium,
                         )
                         Text(
                             text = "$orderNumber / $totalPrayers",
                             style = textStyles.footnote.copy(fontWeight = FontWeight.SemiBold),
-                            color = Color.White,
+                            color = palette.pillContent,
                         )
                     }
                 }
 
-                // Dynamic swipe stamp pill
-                val stampStrength = maxOf(rightStrength, leftStrength)
-                if (stampStrength > 0.08f) {
-                    val isPrayedStamp = rightStrength >= leftStrength
-                    val stampColor = if (isPrayedStamp) prayedColor else missedColor
-                    Box(
-                        modifier = Modifier
-                            .alpha(stampStrength.coerceIn(0f, 1f))
-                            .clip(CircleShape)
-                            .background(stampColor.copy(alpha = 0.90f))
-                            .border(1.dp, Color.White.copy(alpha = 0.50f), CircleShape)
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                        ) {
-                            SfIcon(
-                                systemName = if (isPrayedStamp) "checkmark" else "xmark",
-                                contentDescription = null,
-                                size = 13.dp,
-                                tint = Color.White,
-                                weight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = if (isPrayedStamp) "KILINDI" else "KAZA",
-                                style = textStyles.caption1.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.6.sp,
-                                ),
-                                color = Color.White,
-                            )
-                        }
+                // Dynamic swipe stamp pills (driven via graphicsLayer alpha for zero drag recomposition)
+                if (transformProvider != null) {
+                    Box(contentAlignment = Alignment.CenterEnd) {
+                        SwipeStampBadge(
+                            label = "KILINDI",
+                            symbolName = "checkmark",
+                            color = prayedColor,
+                            alphaProvider = {
+                                val r = transformProvider().rightStrength
+                                if (r > 0.08f) ((r - 0.08f) / 0.92f).coerceIn(0f, 1f) else 0f
+                            },
+                        )
+                        SwipeStampBadge(
+                            label = "KAZA",
+                            symbolName = "xmark",
+                            color = missedColor,
+                            alphaProvider = {
+                                val l = transformProvider().leftStrength
+                                if (l > 0.08f) ((l - 0.08f) / 0.92f).coerceIn(0f, 1f) else 0f
+                            },
+                        )
                     }
                 }
             }
 
-            // Bottom typography anchor (Apple Weather / Wallet aesthetic)
+            // Bottom typography anchor over seamless progressive legibility cushion
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Text(
                     text = prayer.displayName,
@@ -1296,12 +1296,12 @@ private fun IosPrayerDeckCard(
                         fontSize = if (isLandscape) 30.sp else 38.sp,
                         lineHeight = if (isLandscape) 34.sp else 42.sp,
                     ),
-                    color = Color.White,
+                    color = palette.inkPrimary,
                 )
                 Text(
                     text = "${prayer.phaseLabel} · ${prayer.rakatLabel}",
-                    style = textStyles.subheadline,
-                    color = Color.White.copy(alpha = 0.84f),
+                    style = textStyles.subheadline.copy(fontWeight = FontWeight.Medium),
+                    color = palette.inkSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -1316,11 +1316,11 @@ private fun IosPrayerDeckCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            SfIcon("arrow.left", null, size = 12.dp, tint = Color.White.copy(alpha = 0.72f))
+                            SfIcon("arrow.left", null, size = 12.dp, tint = palette.inkSecondary.copy(alpha = 0.80f))
                             Text(
                                 text = "Kazaya ekle",
-                                style = textStyles.caption1,
-                                color = Color.White.copy(alpha = 0.72f),
+                                style = textStyles.caption1.copy(fontWeight = FontWeight.Medium),
+                                color = palette.inkSecondary.copy(alpha = 0.80f),
                             )
                         }
                         Row(
@@ -1329,14 +1329,58 @@ private fun IosPrayerDeckCard(
                         ) {
                             Text(
                                 text = "Kılındı",
-                                style = textStyles.caption1,
-                                color = Color.White.copy(alpha = 0.72f),
+                                style = textStyles.caption1.copy(fontWeight = FontWeight.Medium),
+                                color = palette.inkSecondary.copy(alpha = 0.80f),
                             )
-                            SfIcon("arrow.right", null, size = 12.dp, tint = Color.White.copy(alpha = 0.72f))
+                            SfIcon("arrow.right", null, size = 12.dp, tint = palette.inkSecondary.copy(alpha = 0.80f))
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SwipeStampBadge(
+    label: String,
+    symbolName: String,
+    color: Color,
+    alphaProvider: () -> Float,
+) {
+    val textStyles = GlasmioTheme.textStyles
+    Box(
+        modifier = Modifier
+            .graphicsLayer {
+                val a = alphaProvider()
+                alpha = a
+                val s = 0.88f + 0.12f * a
+                scaleX = s
+                scaleY = s
+            }
+            .clip(CircleShape)
+            .background(color.copy(alpha = 0.92f))
+            .padding(horizontal = 14.dp, vertical = 7.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            SfIcon(
+                systemName = symbolName,
+                contentDescription = null,
+                size = 13.dp,
+                tint = Color.White,
+                weight = FontWeight.Bold,
+            )
+            Text(
+                text = label,
+                style = textStyles.caption1.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp,
+                ),
+                color = Color.White,
+            )
         }
     }
 }

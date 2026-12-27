@@ -26,7 +26,7 @@ import com.salihkartal.vakit.ui.theme.LocalIsDarkTheme
 
 enum class VakitDockOrientation {
     HORIZONTAL_BOTTOM,
-    VERTICAL_START,
+    VERTICAL_END,
 }
 
 data class VakitLayoutMetrics(
@@ -43,7 +43,7 @@ fun computeVakitLayoutMetrics(widthDp: Dp, heightDp: Dp): VakitLayoutMetrics {
     val isLandscape = widthDp > heightDp
     val isCompactHeight = heightDp < 500.dp
     val dockOrientation = if (isLandscape) {
-        VakitDockOrientation.VERTICAL_START
+        VakitDockOrientation.VERTICAL_END
     } else {
         VakitDockOrientation.HORIZONTAL_BOTTOM
     }

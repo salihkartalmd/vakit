@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -231,15 +232,15 @@ fun QazaScreen(
                         }
                     }
 
-                    // Proportional 6-vakit stacked iOS bar
+                    // Proportional 6-vakit stacked iOS bar with soft rounded segments
                     if (totalRemaining > 0) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(CircleShape)
-                                .background(colors.separator.copy(alpha = 0.28f)),
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                .background(colors.separator.copy(alpha = 0.22f)),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
                         ) {
                             PrayerType.ordered.forEach { prayer ->
                                 val count = poolCounts[prayer] ?: 0
@@ -249,6 +250,7 @@ fun QazaScreen(
                                         modifier = Modifier
                                             .weight(weight)
                                             .height(8.dp)
+                                            .clip(RoundedCornerShape(4.dp))
                                             .background(prayer.palette(isDark).accent),
                                     )
                                 }

@@ -143,7 +143,7 @@ fun SettingsScreen(
             start = startInset + 20.dp,
             end = endInset + 20.dp,
             top = topInset + 6.dp,
-            bottom = bottomInset + 16.dp,
+            bottom = bottomInset + 26.dp,
         ),
     ) {
         item(key = "settings_header") {

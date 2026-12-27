@@ -1,5 +1,6 @@
 package com.salihkartal.vakit.ui.qaza
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.salihkartal.vakit.data.PrayerType
@@ -465,6 +468,25 @@ fun QazaCalculatorSheet(
                     }
                 }
             }
+
+            // Soft progressive fade veil behind the floating bottom CTA so scrolling cards never clip harshly
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(bottomInset + doneHeight + footerPadding * 2 + 24.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.00f to Color.Transparent,
+                                0.25f to colors.groupedBackground.copy(alpha = 0.14f),
+                                0.55f to colors.groupedBackground.copy(alpha = 0.56f),
+                                0.82f to colors.groupedBackground.copy(alpha = 0.88f),
+                                1.00f to colors.groupedBackground.copy(alpha = 0.96f),
+                            ),
+                        ),
+                    ),
+            )
 
             // Floating Prominent Liquid Glass CTA at bottom of sheet
             GlasmioButton(

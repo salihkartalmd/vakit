@@ -1,11 +1,17 @@
 package com.salihkartal.vakit.ui
 
+import androidx.compose.ui.unit.dp
 import com.salihkartal.vakit.data.PrayerType
 import com.salihkartal.vakit.data.VakitState
+import com.salihkartal.vakit.ui.components.VakitDockOrientation
+import com.salihkartal.vakit.ui.components.computeVakitLayoutMetrics
+import com.salihkartal.vakit.ui.components.resolveVerticalNavTargetIndex
 import com.salihkartal.vakit.ui.components.sfSymbolName
 import com.salihkartal.vakit.ui.components.vakitTabItems
+import com.salihkartal.vakit.ui.theme.palette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -22,6 +28,40 @@ class NavScrubLogicTest {
         assertEquals("Kaza", items[1].label)
         assertEquals(VakitTab.SETTINGS, items[2].key)
         assertEquals("Ayarlar", items[2].label)
+    }
+
+    @Test
+    fun landscapeUsesRightVerticalDockAndPortraitUsesBottomDock() {
+        val portrait = computeVakitLayoutMetrics(widthDp = 412.dp, heightDp = 915.dp)
+        assertFalse(portrait.isLandscape)
+        assertEquals(VakitDockOrientation.HORIZONTAL_BOTTOM, portrait.dockOrientation)
+
+        val landscape = computeVakitLayoutMetrics(widthDp = 915.dp, heightDp = 412.dp)
+        assertTrue(landscape.isLandscape)
+        assertEquals(VakitDockOrientation.VERTICAL_END, landscape.dockOrientation)
+    }
+
+    @Test
+    fun verticalRightNavScrubClampsSafelyAcrossAllItems() {
+        val itemHeight = 180f
+        assertEquals(0, resolveVerticalNavTargetIndex(-40f, itemHeight, 3))
+        assertEquals(0, resolveVerticalNavTargetIndex(50f, itemHeight, 3))
+        assertEquals(1, resolveVerticalNavTargetIndex(210f, itemHeight, 3))
+        assertEquals(2, resolveVerticalNavTargetIndex(420f, itemHeight, 3))
+        assertEquals(2, resolveVerticalNavTargetIndex(999f, itemHeight, 3))
+        assertEquals(0, resolveVerticalNavTargetIndex(Float.NaN, itemHeight, 3))
+        assertEquals(0, resolveVerticalNavTargetIndex(100f, 0f, 3))
+    }
+
+    @Test
+    fun everyPrayerHasDistinctLightAndDarkAnimatedCardPalettes() {
+        PrayerType.ordered.forEach { prayer ->
+            val light = prayer.palette(darkTheme = false)
+            val dark = prayer.palette(darkTheme = true)
+            assertNotEquals("${prayer.name} light & dark sky start should differ", light.gradientStart, dark.gradientStart)
+            assertNotEquals("${prayer.name} light & dark sky end should differ", light.gradientEnd, dark.gradientEnd)
+            assertNotEquals("${prayer.name} light & dark bottom veil should differ", light.bottomVeil, dark.bottomVeil)
+        }
     }
 
     @Test

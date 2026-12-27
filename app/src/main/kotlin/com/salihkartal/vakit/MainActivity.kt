@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,12 +31,15 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,7 +52,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.salihkartal.vakit.ui.VakitTab
 import com.salihkartal.vakit.ui.VakitViewModel
 import com.salihkartal.vakit.ui.components.LocalVakitLayoutMetrics
+import com.salihkartal.vakit.ui.components.ProgressiveEdge
 import com.salihkartal.vakit.ui.components.VakitIosNavigationBar
+import com.salihkartal.vakit.ui.components.VakitProgressiveEdgeVeil
+import com.salihkartal.vakit.ui.components.VakitRightVerticalNavigationBar
 import com.salihkartal.vakit.ui.components.computeVakitLayoutMetrics
 import com.salihkartal.vakit.ui.qaza.QazaScreen
 import com.salihkartal.vakit.ui.settings.SettingsScreen
@@ -56,11 +63,13 @@ import com.salihkartal.vakit.ui.theme.LocalIsDarkTheme
 import com.salihkartal.vakit.ui.theme.VakitTheme
 import com.salihkartal.vakit.ui.today.TodayScreen
 import io.github.neoruaa.glasmio.core.GlasmioTheme
-import io.github.neoruaa.glasmio.glass.GlasmioBackdropHost
+import io.github.neoruaa.glasmio.glass.GlasmioBackdropProvider
 import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
 import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
-import io.github.neoruaa.glasmio.glass.progressiveBlurBackdrop
-import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.rememberDetachedSharedGlassBackdrop
+import io.github.neoruaa.glasmio.glass.rememberSharedGlassBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.conditionalLayerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
 import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
 import io.github.neoruaa.glasmio.glass.trackBackdropPosition
 import io.github.neoruaa.glasmio.scaffold.glasmioNavigationBarBottomMargin
@@ -135,6 +144,13 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
         enabled = activeTab != VakitTab.TODAY,
     )
 
+    val topEdgeHasScrolledContent by remember(activeScrollState) {
+        derivedStateOf { activeScrollState?.canScrollBackward == true }
+    }
+    val bottomEdgeHasScrollableContent by remember(activeScrollState) {
+        derivedStateOf { activeScrollState?.canScrollForward == true }
+    }
+
     val layoutDirection = LocalLayoutDirection.current
     val statusBarInsets = WindowInsets.statusBars.asPaddingValues()
     val navBarInsets = WindowInsets.navigationBars.asPaddingValues()
@@ -150,8 +166,8 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
         bottomSafeInsets
     }
     val bottomBarMargin = glasmioNavigationBarBottomMargin(bottomBarInsets)
-    val bottomBarClearance = bottomBarInsets.asPaddingValues().calculateBottomPadding() +
-        bottomBarStyle.surfaceHeight + bottomBarMargin + 14.dp
+    val safeBottom = bottomSafeInsets.asPaddingValues().calculateBottomPadding()
+    val bottomBarClearance = safeBottom + bottomBarStyle.surfaceHeight + bottomBarMargin + 14.dp
 
     val statusBarTop = maxOf(
         statusBarInsets.calculateTopPadding(),
@@ -170,12 +186,25 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
 
     val colors = GlasmioTheme.colors
 
-    // Dedicated recorded backdrop of the rendered pages for:
-    // 1. The floating bottom iOS 27 Liquid Glass navigation bar & edge progressive blurs (sibling overlay)
-    // 2. Cross-window modals (sheets, action sheets, alerts) via LocalBlurBackdrop.
-    // Page-internal glass controls sample the solid/ambient host backdrop instead of this layer,
-    // strictly preventing any recursive RenderNode backdrop feedback loop.
+    // High-FPS backdrop pipeline:
+    // - Page-internal controls (buttons, switches, segmented controls, sliders) use a zero-overhead
+    //   coordinate-independent CanvasBackdrop instead of a nested full-screen LayerBackdrop.
+    // - Full-screen pageBackdrop capture is disabled while Today's animated card deck is visible
+    //   (no scrolling content passes behind the nav bar), eliminating continuous RenderNode
+    //   invalidations and keeping both card animations and floating nav dragging at locked 60-120fps.
+    // - On scrolling tabs (Qaza, Settings, Completed Today), pageBackdrop is wrapped in Glasmio's
+    //   shared + detached hardware snapshot cache for smooth glass refraction.
+    val isTodayDeckVisible = activeTab == VakitTab.TODAY && !uiState.isDayCompleted
+    val needsLiveBackdrop = !isTodayDeckVisible
+
+    val solidPageBackdrop = rememberCanvasBackdrop(colors.groupedBackground)
     val pageBackdrop = rememberLayerBackdrop()
+    val sharedPageBackdrop = rememberSharedGlassBackdrop(base = pageBackdrop, source = pageBackdrop)
+    val detachedPageBackdrop = rememberDetachedSharedGlassBackdrop(
+        backdrop = sharedPageBackdrop,
+        enabled = { needsLiveBackdrop },
+    )
+    val overlayBackdrop = if (needsLiveBackdrop) detachedPageBackdrop else solidPageBackdrop
 
     BoxWithConstraints(
         modifier = Modifier
@@ -183,28 +212,47 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
             .background(colors.groupedBackground),
     ) {
         val layoutMetrics = computeVakitLayoutMetrics(maxWidth, maxHeight)
-        val contentPadding = PaddingValues(
-            start = safeStart,
-            top = statusBarTop,
-            end = safeEnd,
-            bottom = bottomBarClearance,
-        )
+        val isLandscape = layoutMetrics.isLandscape
+        val rightRailClearance = 94.dp
+
+        val contentPadding = if (isLandscape) {
+            PaddingValues(
+                start = safeStart,
+                top = statusBarTop,
+                end = safeEnd + rightRailClearance,
+                bottom = safeBottom + 10.dp,
+            )
+        } else {
+            PaddingValues(
+                start = safeStart,
+                top = statusBarTop,
+                end = safeEnd,
+                bottom = bottomBarClearance,
+            )
+        }
 
         CompositionLocalProvider(LocalVakitLayoutMetrics provides layoutMetrics) {
             Box(modifier = Modifier.fillMaxSize()) {
-                // Layer 1: Full-bleed screen content, recorded once into pageBackdrop
+                // Layer 1: Full-bleed screen content (conditionally captured into pageBackdrop)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(pageBackdrop, reuseContent = true)
+                        .conditionalLayerBackdrop(
+                            backdrop = pageBackdrop,
+                            reuseContent = true,
+                            captureEnabled = needsLiveBackdrop,
+                        )
                         .trackBackdropPosition(pageBackdrop)
-                        .nestedScroll(navigationScrollState.nestedScrollConnection),
+                        .then(
+                            if (!isLandscape) {
+                                Modifier.nestedScroll(navigationScrollState.nestedScrollConnection)
+                            } else {
+                                Modifier
+                            },
+                        ),
                 ) {
-                    GlasmioBackdropHost(
-                        sampledColor = colors.groupedBackground,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        CompositionLocalProvider(LocalBlurBackdrop provides pageBackdrop) {
+                    GlasmioBackdropProvider(backdrop = solidPageBackdrop) {
+                        CompositionLocalProvider(LocalBlurBackdrop provides overlayBackdrop) {
                             AnimatedContent(
                                 targetState = activeTab,
                                 transitionSpec = {
@@ -257,63 +305,107 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
                     }
                 }
 
-                // Layer 2 (Sibling outside pageBackdrop): Live progressive edge blurs +
-                // authentic 1:1 iOS 27 Liquid Glass Bottom Navigation Bar refracting real page pixels.
+                // Layer 2 (Sibling outside pageBackdrop): Smooth progressive edge veils &
+                // adaptive floating glass navigation (bottom in portrait, right-vertical in landscape).
                 CompositionLocalProvider(
-                    LocalGlassBackdrop provides pageBackdrop,
-                    LocalBlurBackdrop provides pageBackdrop,
+                    LocalGlassBackdrop provides overlayBackdrop,
+                    LocalBlurBackdrop provides overlayBackdrop,
                 ) {
-                    if (statusBarTop > 0.dp) {
-                        Box(
+                    // Top edge progressive blur + silky fade under status bar
+                    if (statusBarTop > 0.dp || topEdgeHasScrolledContent) {
+                        VakitProgressiveEdgeVeil(
+                            edge = ProgressiveEdge.TOP,
+                            backdrop = overlayBackdrop,
+                            surfaceColor = colors.groupedBackground,
+                            blurActive = needsLiveBackdrop && topEdgeHasScrolledContent,
                             modifier = Modifier
                                 .align(Alignment.TopCenter)
                                 .fillMaxWidth()
-                                .height(statusBarTop + 14.dp)
-                                .progressiveBlurBackdrop(
-                                    backdrop = pageBackdrop,
-                                    active = true,
-                                    alpha = { 1f },
-                                    bottomEdge = false,
-                                ),
+                                .height(statusBarTop + 34.dp),
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .height(bottomBarClearance + 8.dp)
-                            .progressiveBlurBackdrop(
-                                backdrop = pageBackdrop,
-                                active = true,
-                                alpha = { 1f },
-                                bottomEdge = true,
-                            ),
-                    )
+                    if (isLandscape) {
+                        // Soft bottom edge veil so landscape scrolling lists never clip harshly
+                        VakitProgressiveEdgeVeil(
+                            edge = ProgressiveEdge.BOTTOM,
+                            backdrop = overlayBackdrop,
+                            surfaceColor = colors.groupedBackground,
+                            blurActive = needsLiveBackdrop && bottomEdgeHasScrollableContent,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(safeBottom + 30.dp),
+                        )
 
-                    VakitIosNavigationBar(
-                        activeTab = activeTab,
-                        onSelectTab = { selected ->
-                            activeTab = selected
-                            navigationScrollState.expand()
-                        },
-                        onReselectTab = { reselected ->
-                            navigationScrollState.expand()
-                            when (reselected) {
-                                VakitTab.TODAY -> viewModel.selectToday()
-                                VakitTab.QAZA -> scope.launch { qazaListState.animateScrollToItem(0) }
-                                VakitTab.SETTINGS -> scope.launch { settingsListState.animateScrollToItem(0) }
-                            }
-                        },
-                        style = bottomBarStyle,
-                        windowInsets = bottomBarInsets,
-                        bottomMargin = bottomBarMargin,
-                        backdrop = pageBackdrop,
-                        compactProgress = navigationScrollState.compactProgress,
-                        scrollHintProgress = navigationScrollState.scrollHintProgress,
-                        onExpand = { navigationScrollState.expand() },
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    )
+                        // Soft right-edge progressive veil behind the floating vertical rail
+                        VakitProgressiveEdgeVeil(
+                            edge = ProgressiveEdge.END,
+                            backdrop = overlayBackdrop,
+                            surfaceColor = colors.groupedBackground,
+                            blurActive = false,
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxHeight()
+                                .width(safeEnd + rightRailClearance + 18.dp),
+                        )
+
+                        VakitRightVerticalNavigationBar(
+                            activeTab = activeTab,
+                            onSelectTab = { selected ->
+                                activeTab = selected
+                                navigationScrollState.expand()
+                            },
+                            onReselectTab = { reselected ->
+                                navigationScrollState.expand()
+                                when (reselected) {
+                                    VakitTab.TODAY -> viewModel.selectToday()
+                                    VakitTab.QAZA -> scope.launch { qazaListState.animateScrollToItem(0) }
+                                    VakitTab.SETTINGS -> scope.launch { settingsListState.animateScrollToItem(0) }
+                                }
+                            },
+                            backdrop = overlayBackdrop,
+                            hapticsEnabled = uiState.state.hapticsEnabled,
+                            endInset = safeEnd,
+                            modifier = Modifier.align(Alignment.CenterEnd),
+                        )
+                    } else {
+                        // Generous silky progressive blur + cubic fade behind bottom floating nav bar
+                        VakitProgressiveEdgeVeil(
+                            edge = ProgressiveEdge.BOTTOM,
+                            backdrop = overlayBackdrop,
+                            surfaceColor = colors.groupedBackground,
+                            blurActive = needsLiveBackdrop && (bottomEdgeHasScrollableContent || activeTab != VakitTab.TODAY),
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(bottomBarClearance + 28.dp),
+                        )
+
+                        VakitIosNavigationBar(
+                            activeTab = activeTab,
+                            onSelectTab = { selected ->
+                                activeTab = selected
+                                navigationScrollState.expand()
+                            },
+                            onReselectTab = { reselected ->
+                                navigationScrollState.expand()
+                                when (reselected) {
+                                    VakitTab.TODAY -> viewModel.selectToday()
+                                    VakitTab.QAZA -> scope.launch { qazaListState.animateScrollToItem(0) }
+                                    VakitTab.SETTINGS -> scope.launch { settingsListState.animateScrollToItem(0) }
+                                }
+                            },
+                            style = bottomBarStyle,
+                            windowInsets = bottomBarInsets,
+                            bottomMargin = bottomBarMargin,
+                            backdrop = overlayBackdrop,
+                            compactProgress = navigationScrollState.compactProgress,
+                            scrollHintProgress = navigationScrollState.scrollHintProgress,
+                            onExpand = { navigationScrollState.expand() },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        )
+                    }
                 }
             }
         }
