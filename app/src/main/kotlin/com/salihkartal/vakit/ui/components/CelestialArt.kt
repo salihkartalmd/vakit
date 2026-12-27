@@ -1,16 +1,12 @@
 package com.salihkartal.vakit.ui.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -33,6 +29,7 @@ import com.salihkartal.vakit.data.PrayerType
 import com.salihkartal.vakit.ui.theme.LocalIsDarkTheme
 import com.salihkartal.vakit.ui.theme.PrayerPalette
 import com.salihkartal.vakit.ui.theme.palette
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -82,25 +79,32 @@ fun PrayerCelestialCanvas(
     val palette = remember(prayer, isDark) { prayer.palette(isDark) }
     val paths = remember { ScenePaths() }
 
-    val cycleState = if (animate) {
-        val transition = rememberInfiniteTransition(label = "vakit_anim_${prayer.name}")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 18_000, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "vakit_cycle",
-        )
-    } else {
-        null
+    // Persistent phase so pausing/resuming never snaps artwork or structurally recomposes.
+    // Waiting 420ms after becoming active keeps pageBackdrop 100% static while the Liquid Glass
+    // navigation lens finishes its ~350ms leap into Bugün (eliminating per-frame backdrop blur rebuilds).
+    val cycleState = remember(prayer) { mutableFloatStateOf(0.18f) }
+    LaunchedEffect(animate, prayer) {
+        if (!animate) return@LaunchedEffect
+        delay(420L)
+        var lastFrameNanos = 0L
+        val cycleDurationNanos = 18_000_000_000f
+        while (true) {
+            withFrameNanos { frameNanos ->
+                if (lastFrameNanos != 0L) {
+                    val deltaNanos = (frameNanos - lastFrameNanos).coerceIn(0L, 64_000_000L)
+                    var next = cycleState.floatValue + deltaNanos / cycleDurationNanos
+                    if (next >= 1f) next -= 1f
+                    cycleState.floatValue = next
+                }
+                lastFrameNanos = frameNanos
+            }
+        }
     }
 
     Canvas(modifier = modifier) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
 
-        val t = cycleState?.value ?: 0.18f
+        val t = cycleState.floatValue
         val rawDx = dragXProvider()
         val rawDy = dragYProvider()
         val dx = if (rawDx.isFinite()) rawDx.coerceIn(-1f, 1f) else 0f
@@ -261,18 +265,21 @@ private fun DrawScope.drawLightSabahAnimation(
         scale = minDim * 0.0024f,
         topColor = Color.White.copy(alpha = 0.84f),
         bellyColor = Color(0xFFF6C2C4).copy(alpha = 0.78f),
+        path = paths.cloud,
     )
     drawStylizedCloud(
         center = Offset(c1X, h * 0.34f + midDy * 0.6f),
         scale = minDim * 0.0031f,
         topColor = Color.White.copy(alpha = 0.92f),
         bellyColor = Color(0xFFFFD8B8).copy(alpha = 0.85f),
+        path = paths.cloud,
     )
     drawStylizedCloud(
         center = Offset(c3X, h * 0.14f + farDy),
         scale = minDim * 0.0017f,
         topColor = Color.White.copy(alpha = 0.68f),
         bellyColor = Color(0xFFE7C2E0).copy(alpha = 0.65f),
+        path = paths.cloud,
     )
 
     // 3 Animated flapping morning birds soaring across the pastel sky
@@ -420,18 +427,21 @@ private fun DrawScope.drawLightOgleAnimation(
         scale = minDim * 0.0020f,
         topColor = Color.White.copy(alpha = 0.78f),
         bellyColor = Color(0xFFBDE6FF).copy(alpha = 0.72f),
+        path = paths.cloud,
     )
     drawStylizedCloud(
         center = Offset(c2, h * 0.37f + farDy),
         scale = minDim * 0.0027f,
         topColor = Color.White.copy(alpha = 0.90f),
         bellyColor = Color(0xFFC5EAFF).copy(alpha = 0.82f),
+        path = paths.cloud,
     )
     drawStylizedCloud(
         center = Offset(c1, h * 0.48f + midDy * 0.7f),
         scale = minDim * 0.0033f,
         topColor = Color.White.copy(alpha = 0.95f),
         bellyColor = Color(0xFFD0EEFF).copy(alpha = 0.88f),
+        path = paths.cloud,
     )
 
     // Sunlit sparkling air motes
@@ -444,6 +454,7 @@ private fun DrawScope.drawLightOgleAnimation(
             outerRadius = (4.2f + (i % 2) * 1.8f).dp.toPx(),
             innerRadius = 1.1.dp.toPx(),
             color = Color.White.copy(alpha = alpha),
+            path = paths.star,
         )
     }
 
@@ -605,12 +616,14 @@ private fun DrawScope.drawLightIkindiAnimation(
         scale = minDim * 0.0028f,
         topColor = Color(0xFFFFF8E6).copy(alpha = 0.88f),
         bellyColor = Color(0xFFF6B97A).copy(alpha = 0.72f),
+        path = paths.cloud,
     )
     drawStylizedCloud(
         center = Offset(c2, h * 0.16f + farDy),
         scale = minDim * 0.0019f,
         topColor = Color(0xFFFFF6DF).copy(alpha = 0.74f),
         bellyColor = Color(0xFFF2AA6B).copy(alpha = 0.62f),
+        path = paths.cloud,
     )
 
     // Drifting golden sunlit motes & tiny breeze leaves gliding diagonally
@@ -722,6 +735,7 @@ private fun DrawScope.drawLightAksamAnimation(
         outerRadius = 4.6.dp.toPx(),
         innerRadius = 1.2.dp.toPx(),
         color = WarmIvory.copy(alpha = starPulse),
+        path = paths.star,
     )
 
     // Coral-rimmed sunset clouds drifting peacefully
@@ -732,12 +746,14 @@ private fun DrawScope.drawLightAksamAnimation(
         scale = minDim * 0.0026f,
         topColor = Color(0xFFFFDFC2).copy(alpha = 0.62f),
         bellyColor = Color(0xFF9C3A64).copy(alpha = 0.54f),
+        path = paths.cloud,
     )
     drawStylizedCloud(
         center = Offset(c2, h * 0.43f + midDy * 0.5f),
         scale = minDim * 0.0021f,
         topColor = Color(0xFFFFD1A8).copy(alpha = 0.55f),
         bellyColor = Color(0xFF8C3159).copy(alpha = 0.48f),
+        path = paths.cloud,
     )
 
     // Flapping dusk birds flying gently across the glowing horizon
@@ -869,6 +885,7 @@ private fun DrawScope.drawLightYatsiAnimation(
             outerRadius = s[2].dp.toPx() * (0.82f + 0.28f * twinkle),
             innerRadius = 1.1.dp.toPx(),
             color = WarmIvory.copy(alpha = twinkle * 0.92f),
+            path = paths.star,
         )
     }
 
@@ -879,6 +896,7 @@ private fun DrawScope.drawLightYatsiAnimation(
         scale = minDim * 0.0025f,
         topColor = Color(0xFF9FB2F0).copy(alpha = 0.34f),
         bellyColor = Color(0xFF3A4E94).copy(alpha = 0.32f),
+        path = paths.cloud,
     )
 
     // Sleeping pastel indigo hills
@@ -1002,6 +1020,7 @@ private fun DrawScope.drawLightVitirAnimation(
         scale = minDim * 0.0026f,
         topColor = Color(0xFFEBD7FF).copy(alpha = 0.32f),
         bellyColor = Color(0xFF5D4394).copy(alpha = 0.26f),
+        path = paths.cloud,
     )
 
     // 3 Gently pendulum-swaying glowing golden sanctuary lanterns
@@ -1137,6 +1156,7 @@ private fun DrawScope.drawDarkSabahAnimation(
             outerRadius = 8.dp.toPx() * (0.92f + pulse * 0.14f),
             innerRadius = 1.8.dp.toPx(),
             color = WarmIvory,
+            path = paths.star,
         )
     }
 
@@ -1273,6 +1293,7 @@ private fun DrawScope.drawDarkOgleAnimation(
         scale = minDim * 0.0026f,
         topColor = p.celestialHalo.copy(alpha = 0.16f),
         bellyColor = p.sceneryNear.copy(alpha = 0.48f),
+        path = paths.cloud,
     )
 }
 
@@ -1424,6 +1445,7 @@ private fun DrawScope.drawDarkAksamAnimation(
         outerRadius = 4.6.dp.toPx(),
         innerRadius = 1.1.dp.toPx(),
         color = WarmIvory.copy(alpha = starPulse),
+        path = paths.star,
     )
 
     // Midnight glassy sea plane
@@ -1572,6 +1594,7 @@ private fun DrawScope.drawDarkYatsiAnimation(
                 outerRadius = s[2].dp.toPx() * (0.85f + 0.22f * twinkle),
                 innerRadius = 1.1.dp.toPx(),
                 color = WarmIvory.copy(alpha = twinkle * 0.92f),
+                path = paths.star,
             )
         } else {
             drawCircle(
@@ -1720,6 +1743,7 @@ private fun DrawScope.drawStylizedCloud(
     scale: Float,
     topColor: Color,
     bellyColor: Color,
+    path: Path,
 ) {
     val u = scale.coerceAtLeast(0.4f) * 28f
     val left = center.x - u * 1.48f
@@ -1727,37 +1751,36 @@ private fun DrawScope.drawStylizedCloud(
     val bottom = center.y + u * 0.54f
     val top = center.y - u * 1.12f
 
-    val cloudPath = Path().apply {
-        moveTo(left + u * 0.44f, bottom)
-        // Left rounded end cap
-        cubicTo(
-            left - u * 0.08f, bottom,
-            left - u * 0.12f, center.y - u * 0.22f,
-            left + u * 0.42f, center.y - u * 0.30f,
-        )
-        // Left-mid puff rising into center tall puff
-        cubicTo(
-            left + u * 0.36f, center.y - u * 0.82f,
-            center.x - u * 0.62f, center.y - u * 0.88f,
-            center.x - u * 0.44f, center.y - u * 0.62f,
-        )
-        // Main tall central puff
-        cubicTo(
-            center.x - u * 0.34f, top - u * 0.08f,
-            center.x + u * 0.46f, top - u * 0.06f,
-            center.x + u * 0.56f, center.y - u * 0.52f,
-        )
-        // Right puff sweeping into rounded right end cap
-        cubicTo(
-            center.x + u * 1.05f, center.y - u * 0.72f,
-            right + u * 0.10f, center.y - u * 0.16f,
-            right - u * 0.44f, bottom,
-        )
-        close()
-    }
+    path.reset()
+    path.moveTo(left + u * 0.44f, bottom)
+    // Left rounded end cap
+    path.cubicTo(
+        left - u * 0.08f, bottom,
+        left - u * 0.12f, center.y - u * 0.22f,
+        left + u * 0.42f, center.y - u * 0.30f,
+    )
+    // Left-mid puff rising into center tall puff
+    path.cubicTo(
+        left + u * 0.36f, center.y - u * 0.82f,
+        center.x - u * 0.62f, center.y - u * 0.88f,
+        center.x - u * 0.44f, center.y - u * 0.62f,
+    )
+    // Main tall central puff
+    path.cubicTo(
+        center.x - u * 0.34f, top - u * 0.08f,
+        center.x + u * 0.46f, top - u * 0.06f,
+        center.x + u * 0.56f, center.y - u * 0.52f,
+    )
+    // Right puff sweeping into rounded right end cap
+    path.cubicTo(
+        center.x + u * 1.05f, center.y - u * 0.72f,
+        right + u * 0.10f, center.y - u * 0.16f,
+        right - u * 0.44f, bottom,
+    )
+    path.close()
 
     drawPath(
-        path = cloudPath,
+        path = path,
         brush = Brush.verticalGradient(
             colorStops = arrayOf(
                 0.0f to topColor,
@@ -2136,17 +2159,17 @@ private fun DrawScope.drawFourPointStar(
     outerRadius: Float,
     innerRadius: Float,
     color: Color,
+    path: Path,
 ) {
-    val path = Path().apply {
-        for (i in 0 until 8) {
-            val r = if (i % 2 == 0) outerRadius else innerRadius
-            val rad = (i * 45.0 - 90.0) * (PI / 180.0)
-            val x = center.x + (cos(rad) * r).toFloat()
-            val y = center.y + (sin(rad) * r).toFloat()
-            if (i == 0) moveTo(x, y) else lineTo(x, y)
-        }
-        close()
+    path.reset()
+    for (i in 0 until 8) {
+        val r = if (i % 2 == 0) outerRadius else innerRadius
+        val rad = (i * 45.0 - 90.0) * (PI / 180.0)
+        val x = center.x + (cos(rad) * r).toFloat()
+        val y = center.y + (sin(rad) * r).toFloat()
+        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
+    path.close()
     drawPath(path = path, color = color)
 }
 

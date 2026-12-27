@@ -33,6 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,8 +46,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -129,20 +132,30 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun VakitAppShell(viewModel: VakitViewModel) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var activeTab by rememberSaveable { mutableStateOf(VakitTab.TODAY) }
+    // Decouple immediate Liquid Glass nav bar selection from displayed content tab:
+    // Frame 0 only updates the nav bar so its glass lens lifts & launches cleanly at 120fps,
+    // then 2 VSYNC frames later (~16ms on 120Hz) the retained tab RenderNode swaps into view.
+    val navSelectedTabState = rememberSaveable { mutableStateOf(VakitTab.TODAY) }
+    val displayedTabState = rememberSaveable { mutableStateOf(VakitTab.TODAY) }
+    val displayedTab = displayedTabState.value
     val scope = rememberCoroutineScope()
+
+    TabSelectionBridge(
+        navSelectedTabState = navSelectedTabState,
+        displayedTabState = displayedTabState,
+    )
 
     val qazaListState = rememberLazyListState()
     val settingsListState = rememberLazyListState()
 
-    val activeScrollState = when (activeTab) {
+    val activeScrollState = when (displayedTab) {
         VakitTab.TODAY -> null
         VakitTab.QAZA -> qazaListState
         VakitTab.SETTINGS -> settingsListState
     }
     val navigationScrollState = rememberGlasmioNavigationScrollState(
         scrollState = activeScrollState,
-        enabled = activeTab != VakitTab.TODAY,
+        enabled = displayedTab != VakitTab.TODAY,
     )
 
     val topEdgeHasScrolledContent by remember(activeScrollState) {
@@ -157,12 +170,18 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
         animationSpec = tween(durationMillis = 160),
         label = "top_blur_alpha",
     )
-    val showBottomEdgeBlur = bottomEdgeHasScrollableContent || activeTab != VakitTab.TODAY
+    val showBottomEdgeBlur = bottomEdgeHasScrollableContent || displayedTab != VakitTab.TODAY
     val bottomBlurAlphaState = animateFloatAsState(
         targetValue = if (showBottomEdgeBlur) 1f else 0f,
         animationSpec = tween(durationMillis = 160),
         label = "bottom_blur_alpha",
     )
+    val isTopBlurActive by remember(topEdgeHasScrolledContent) {
+        derivedStateOf { topEdgeHasScrolledContent || topBlurAlphaState.value > 0.005f }
+    }
+    val isBottomBlurActive by remember(showBottomEdgeBlur) {
+        derivedStateOf { showBottomEdgeBlur || bottomBlurAlphaState.value > 0.005f }
+    }
 
     val layoutDirection = LocalLayoutDirection.current
     val statusBarInsets = WindowInsets.statusBars.asPaddingValues()
@@ -209,11 +228,14 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
 
     val onSelectTab: (VakitTab) -> Unit = remember(navigationScrollState) {
         { selected ->
-            if (activeTab != selected) {
-                activeTab = selected
+            if (navSelectedTabState.value != selected) {
+                navSelectedTabState.value = selected
             }
             navigationScrollState.expand()
         }
+    }
+    val onOpenQazaTab: () -> Unit = remember(onSelectTab) {
+        { onSelectTab(VakitTab.QAZA) }
     }
     val onReselectTab: (VakitTab) -> Unit = remember(navigationScrollState, viewModel, qazaListState, settingsListState, scope) {
         { reselected ->
@@ -271,12 +293,12 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
                     GlasmioBackdropProvider(backdrop = solidPageBackdrop) {
                         CompositionLocalProvider(LocalBlurBackdrop provides pageBackdrop) {
                             VakitRetainedTabHost(
-                                activeTab = activeTab,
+                                displayedTabState = displayedTabState,
                                 uiState = uiState,
                                 viewModel = viewModel,
                                 qazaListState = qazaListState,
                                 settingsListState = settingsListState,
-                                onOpenQazaTab = { onSelectTab(VakitTab.QAZA) },
+                                onOpenQazaTab = onOpenQazaTab,
                                 contentPadding = contentPadding,
                             )
                         }
@@ -293,7 +315,7 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
                         edge = ProgressiveEdge.TOP,
                         backdrop = pageBackdrop,
                         surfaceColor = colors.groupedBackground,
-                        blurActive = topEdgeHasScrolledContent,
+                        blurActive = isTopBlurActive,
                         blurAlphaProvider = { topBlurAlphaState.value },
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -314,8 +336,8 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
                                 .height(safeBottom + 28.dp),
                         )
 
-                        VakitRightVerticalNavigationBar(
-                            activeTab = activeTab,
+                        VakitLandscapeNavigationHost(
+                            navSelectedTabState = navSelectedTabState,
                             onSelectTab = onSelectTab,
                             onReselectTab = onReselectTab,
                             backdrop = pageBackdrop,
@@ -328,7 +350,7 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
                             edge = ProgressiveEdge.BOTTOM,
                             backdrop = pageBackdrop,
                             surfaceColor = colors.groupedBackground,
-                            blurActive = showBottomEdgeBlur,
+                            blurActive = isBottomBlurActive,
                             blurAlphaProvider = { bottomBlurAlphaState.value },
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -336,8 +358,8 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
                                 .height(bottomBarClearance + 20.dp),
                         )
 
-                        VakitIosNavigationBar(
-                            activeTab = activeTab,
+                        VakitPortraitNavigationHost(
+                            navSelectedTabState = navSelectedTabState,
                             onSelectTab = onSelectTab,
                             onReselectTab = onReselectTab,
                             style = bottomBarStyle,
@@ -356,19 +378,87 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
     }
 }
 
+@Composable
+private fun TabSelectionBridge(
+    navSelectedTabState: MutableState<VakitTab>,
+    displayedTabState: MutableState<VakitTab>,
+) {
+    val target = navSelectedTabState.value
+    LaunchedEffect(target) {
+        if (displayedTabState.value != target) {
+            // Give GlasmioNavigationBar 2 VSYNC frames (~16ms on 120Hz) to lift & launch
+            // its Liquid Glass lens smoothly before swapping the active tab RenderNode.
+            withFrameNanos { }
+            withFrameNanos { }
+            displayedTabState.value = target
+        }
+    }
+}
+
+@Composable
+private fun VakitPortraitNavigationHost(
+    navSelectedTabState: State<VakitTab>,
+    onSelectTab: (VakitTab) -> Unit,
+    onReselectTab: (VakitTab) -> Unit,
+    style: GlasmioNavigationBarStyle,
+    windowInsets: WindowInsets,
+    bottomMargin: androidx.compose.ui.unit.Dp,
+    backdrop: io.github.neoruaa.glasmio.glass.render.Backdrop,
+    compactProgress: State<Float>,
+    scrollHintProgress: State<Float>,
+    onExpand: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    VakitIosNavigationBar(
+        activeTab = navSelectedTabState.value,
+        onSelectTab = onSelectTab,
+        onReselectTab = onReselectTab,
+        style = style,
+        windowInsets = windowInsets,
+        bottomMargin = bottomMargin,
+        backdrop = backdrop,
+        compactProgress = compactProgress,
+        scrollHintProgress = scrollHintProgress,
+        onExpand = onExpand,
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun VakitLandscapeNavigationHost(
+    navSelectedTabState: State<VakitTab>,
+    onSelectTab: (VakitTab) -> Unit,
+    onReselectTab: (VakitTab) -> Unit,
+    backdrop: io.github.neoruaa.glasmio.glass.render.Backdrop,
+    hapticsEnabled: Boolean,
+    endInset: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+) {
+    VakitRightVerticalNavigationBar(
+        activeTab = navSelectedTabState.value,
+        onSelectTab = onSelectTab,
+        onReselectTab = onReselectTab,
+        backdrop = backdrop,
+        hapticsEnabled = hapticsEnabled,
+        endInset = endInset,
+        modifier = modifier,
+    )
+}
+
 /**
- * Retained + silently pre-warmed root tab host that eliminates the tap-to-switch micro-stutter:
+ * Retained + silently pre-warmed root tab host that eliminates tap-to-switch micro-stutter
+ * in BOTH directions (including leftward switches into heavier Qaza/Today screens):
  * - On cold launch (`prewarmStage == 0`), only the active tab composes for instant startup.
- * - ~280ms after first frame (`prewarmStage == 1`), the remaining two tabs compose & render
- *   at alpha=0 behind the active tab for 2 frames to warm Compose slots, SF Symbol glyphs, and
- *   GPU shaders completely off-sight.
- * - Thereafter (`prewarmStage == 2`), inactive tabs remain warm in composition but are NOT placed
- *   (zero draw cost, zero touch interception), so tapping any tab in the Liquid Glass nav bar
- *   performs a sub-millisecond placement swap without colliding with the glass lens leap animation.
+ * - ~280ms after first frame (`prewarmStage == 1`), the remaining tabs compose & upload their
+ *   GPU shaders/display lists behind the active tab at `alpha = 0.001f` for 2 frames.
+ * - Thereafter (`prewarmStage == 2`), inactive tabs stay attached via `graphicsLayer` parked
+ *   off-screen (`alpha = 0f`, `translationX = 2 * width`, clipped by parent) — preserving their
+ *   cached Android `RenderNode` display lists with ZERO overdraw, ZERO touch interception, and
+ *   ZERO re-measure or re-recording when switching back left!
  */
 @Composable
 private fun VakitRetainedTabHost(
-    activeTab: VakitTab,
+    displayedTabState: State<VakitTab>,
     uiState: VakitUiState,
     viewModel: VakitViewModel,
     qazaListState: LazyListState,
@@ -376,6 +466,7 @@ private fun VakitRetainedTabHost(
     onOpenQazaTab: () -> Unit,
     contentPadding: PaddingValues,
 ) {
+    val activeTab = displayedTabState.value
     var prewarmStage by remember { mutableIntStateOf(0) }
     var everMountedTabs by remember { mutableStateOf(setOf(activeTab)) }
 
@@ -392,16 +483,27 @@ private fun VakitRetainedTabHost(
         prewarmStage = 2
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds(),
+    ) {
         if (VakitTab.TODAY in everMountedTabs) {
             val isActive = activeTab == VakitTab.TODAY
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .retainedTabSlot(
-                        isActive = isActive,
-                        isPrewarming = !isActive && prewarmStage == 1,
-                    ),
+                    .zIndex(if (isActive) 1f else -1f)
+                    .graphicsLayer {
+                        val currentActive = displayedTabState.value == VakitTab.TODAY
+                        val prewarming = !currentActive && prewarmStage == 1
+                        alpha = when {
+                            currentActive -> 1f
+                            prewarming -> 0.001f
+                            else -> 0f
+                        }
+                        translationX = if (currentActive || prewarming) 0f else size.width * 2f
+                    },
             ) {
                 TodayScreen(
                     uiState = uiState,
@@ -423,10 +525,17 @@ private fun VakitRetainedTabHost(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .retainedTabSlot(
-                        isActive = isActive,
-                        isPrewarming = !isActive && prewarmStage == 1,
-                    ),
+                    .zIndex(if (isActive) 1f else -1f)
+                    .graphicsLayer {
+                        val currentActive = displayedTabState.value == VakitTab.QAZA
+                        val prewarming = !currentActive && prewarmStage == 1
+                        alpha = when {
+                            currentActive -> 1f
+                            prewarming -> 0.001f
+                            else -> 0f
+                        }
+                        translationX = if (currentActive || prewarming) 0f else size.width * 2f
+                    },
             ) {
                 QazaScreen(
                     uiState = uiState,
@@ -448,10 +557,17 @@ private fun VakitRetainedTabHost(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .retainedTabSlot(
-                        isActive = isActive,
-                        isPrewarming = !isActive && prewarmStage == 1,
-                    ),
+                    .zIndex(if (isActive) 1f else -1f)
+                    .graphicsLayer {
+                        val currentActive = displayedTabState.value == VakitTab.SETTINGS
+                        val prewarming = !currentActive && prewarmStage == 1
+                        alpha = when {
+                            currentActive -> 1f
+                            prewarming -> 0.001f
+                            else -> 0f
+                        }
+                        translationX = if (currentActive || prewarming) 0f else size.width * 2f
+                    },
             ) {
                 SettingsScreen(
                     uiState = uiState,
@@ -469,19 +585,3 @@ private fun VakitRetainedTabHost(
         }
     }
 }
-
-private fun Modifier.retainedTabSlot(
-    isActive: Boolean,
-    isPrewarming: Boolean,
-): Modifier = this
-    .zIndex(if (isActive) 1f else -1f)
-    .layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        layout(placeable.width, placeable.height) {
-            when {
-                isActive -> placeable.place(0, 0)
-                isPrewarming -> placeable.placeWithLayer(0, 0) { alpha = 0f }
-                // Inactive & already pre-warmed: keep composition/layout warm, skip draw & hit-test completely
-            }
-        }
-    }
