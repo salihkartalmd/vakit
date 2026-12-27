@@ -392,6 +392,7 @@ enum class ProgressiveEdge {
 /**
  * Pure progressive blur edge softener paired with an ultra-light atmospheric edge whisper
  * (never an opaque scrim — preserves real transparent Liquid Glass refraction behind nav chrome).
+ * Keeps the modifier node mounted so tab switches never pay shader creation/teardown cost.
  */
 @Composable
 fun VakitProgressiveEdgeVeil(
@@ -400,7 +401,7 @@ fun VakitProgressiveEdgeVeil(
     surfaceColor: Color,
     blurActive: Boolean,
     modifier: Modifier = Modifier,
-    blurAlpha: Float = 1f,
+    blurAlphaProvider: () -> Float = { if (blurActive) 1f else 0f },
 ) {
     val whisperBrush = remember(edge, surfaceColor) {
         when (edge) {
@@ -429,11 +430,11 @@ fun VakitProgressiveEdgeVeil(
         }
     }
 
-    val blurModifier = if (blurActive && edge != ProgressiveEdge.END) {
+    val blurModifier = if (edge != ProgressiveEdge.END) {
         Modifier.progressiveBlurBackdrop(
             backdrop = backdrop,
-            active = true,
-            alpha = { blurAlpha },
+            active = blurActive,
+            alpha = blurAlphaProvider,
             bottomEdge = edge == ProgressiveEdge.BOTTOM,
         )
     } else {
@@ -443,6 +444,9 @@ fun VakitProgressiveEdgeVeil(
     Box(
         modifier = modifier
             .then(blurModifier)
+            .graphicsLayer {
+                alpha = blurAlphaProvider().coerceIn(0f, 1f)
+            }
             .background(whisperBrush),
     )
 }

@@ -8,11 +8,8 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,24 +27,31 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.salihkartal.vakit.ui.VakitTab
+import com.salihkartal.vakit.ui.VakitUiState
 import com.salihkartal.vakit.ui.VakitViewModel
 import com.salihkartal.vakit.ui.components.LocalVakitLayoutMetrics
 import com.salihkartal.vakit.ui.components.ProgressiveEdge
@@ -72,6 +76,7 @@ import io.github.neoruaa.glasmio.scaffold.glasmioNavigationBarBottomMargin
 import io.github.neoruaa.glasmio.scaffold.glasmioNavigationBarStyle
 import io.github.neoruaa.glasmio.scaffold.rememberGlasmioNavigationScrollState
 import io.github.neoruaa.glasmio.ui.GlasmioNavigationBarStyle
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -147,6 +152,18 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
         derivedStateOf { activeScrollState?.canScrollForward == true }
     }
 
+    val topBlurAlphaState = animateFloatAsState(
+        targetValue = if (topEdgeHasScrolledContent) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "top_blur_alpha",
+    )
+    val showBottomEdgeBlur = bottomEdgeHasScrollableContent || activeTab != VakitTab.TODAY
+    val bottomBlurAlphaState = animateFloatAsState(
+        targetValue = if (showBottomEdgeBlur) 1f else 0f,
+        animationSpec = tween(durationMillis = 160),
+        label = "bottom_blur_alpha",
+    )
+
     val layoutDirection = LocalLayoutDirection.current
     val statusBarInsets = WindowInsets.statusBars.asPaddingValues()
     val navBarInsets = WindowInsets.navigationBars.asPaddingValues()
@@ -183,13 +200,31 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
     val colors = GlasmioTheme.colors
 
     // Clean, single-capture Liquid Glass backdrop architecture:
-    // - Layer 1 records real rendered pixels ONCE into `pageBackdrop` (no nested second LayerBackdrop).
-    // - Page-internal controls (buttons, switches, segmented controls, sliders) use a zero-overhead
-    //   `CanvasBackdrop` so they keep full Liquid Glass optics without double full-screen recording.
-    // - Layer 2 (floating Liquid Glass navigation bar + pure progressive edge blurs) directly refracts
-    //   real live `pageBackdrop` pixels with zero patchy darkening and zero opaque curtain behind the bar.
+    // - Layer 1 records real rendered pixels ONCE into `pageBackdrop` with opaque `groupedBackground`
+    //   painted inside the recorded layer (prevents alpha=0 dark patches or far-card bleed).
+    // - Page-internal controls use zero-overhead `CanvasBackdrop` (full Liquid Glass without double capture).
+    // - Layer 2 directly refracts real live `pageBackdrop` pixels for both portrait & landscape bars.
     val solidPageBackdrop = rememberCanvasBackdrop(colors.groupedBackground)
     val pageBackdrop = rememberLayerBackdrop()
+
+    val onSelectTab: (VakitTab) -> Unit = remember(navigationScrollState) {
+        { selected ->
+            if (activeTab != selected) {
+                activeTab = selected
+            }
+            navigationScrollState.expand()
+        }
+    }
+    val onReselectTab: (VakitTab) -> Unit = remember(navigationScrollState, viewModel, qazaListState, settingsListState, scope) {
+        { reselected ->
+            navigationScrollState.expand()
+            when (reselected) {
+                VakitTab.TODAY -> viewModel.selectToday()
+                VakitTab.QAZA -> scope.launch { qazaListState.animateScrollToItem(0) }
+                VakitTab.SETTINGS -> scope.launch { settingsListState.animateScrollToItem(0) }
+            }
+        }
+    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -219,9 +254,6 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
         CompositionLocalProvider(LocalVakitLayoutMetrics provides layoutMetrics) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Layer 1: Full-bleed screen content, recorded once into pageBackdrop.
-                // CRITICAL: background(colors.groupedBackground) MUST be painted AFTER layerBackdrop
-                // (inside the recorded layer) so pageBackdrop never contains alpha=0 transparent pixels
-                // that cause muddy grey/dark patches or far-card bleed inside Liquid Glass refraction!
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -238,142 +270,76 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
                 ) {
                     GlasmioBackdropProvider(backdrop = solidPageBackdrop) {
                         CompositionLocalProvider(LocalBlurBackdrop provides pageBackdrop) {
-                            AnimatedContent(
-                                targetState = activeTab,
-                                transitionSpec = {
-                                    fadeIn(animationSpec = tween(180)) togetherWith
-                                        fadeOut(animationSpec = tween(140))
-                                },
-                                label = "vakit_ios_root_tabs",
-                            ) { tab ->
-                                when (tab) {
-                                    VakitTab.TODAY -> TodayScreen(
-                                        uiState = uiState,
-                                        onSwipePrayer = viewModel::swipePrayerForDate,
-                                        onUpdatePrayerStatus = viewModel::updateDayPrayerStatusForDate,
-                                        onUndoSwipe = viewModel::undoLastSwipeOnCurrentDay,
-                                        onPreviousDay = viewModel::selectPreviousDay,
-                                        onNextDay = viewModel::selectNextDay,
-                                        onJumpToToday = viewModel::selectToday,
-                                        onOpenQazaTab = { activeTab = VakitTab.QAZA },
-                                        contentPadding = contentPadding,
-                                    )
-
-                                    VakitTab.QAZA -> QazaScreen(
-                                        uiState = uiState,
-                                        listState = qazaListState,
-                                        onCompleteSingleQaza = { prayer ->
-                                            viewModel.completeSingleQaza(prayer, 1)
-                                        },
-                                        onCompleteFullDayQaza = viewModel::completeFullDayQaza,
-                                        onUndoLastQaza = viewModel::undoLastQazaCompletion,
-                                        onSetExactQaza = viewModel::setExactQazaCount,
-                                        onApplyCalculatedQaza = viewModel::applyCalculatedQaza,
-                                        contentPadding = contentPadding,
-                                    )
-
-                                    VakitTab.SETTINGS -> SettingsScreen(
-                                        uiState = uiState,
-                                        listState = settingsListState,
-                                        onReminderEnabledChange = viewModel::setReminderEnabled,
-                                        onReminderTimeChange = viewModel::setReminderTime,
-                                        onSkipReminderIfDoneChange = viewModel::setSkipReminderIfDone,
-                                        onSendTestNotification = { viewModel.sendTestNotification() },
-                                        onThemeModeChange = viewModel::setThemeMode,
-                                        onHapticsChange = viewModel::setHapticsEnabled,
-                                        onResetToday = viewModel::resetSelectedDay,
-                                        contentPadding = contentPadding,
-                                    )
-                                }
-                            }
+                            VakitRetainedTabHost(
+                                activeTab = activeTab,
+                                uiState = uiState,
+                                viewModel = viewModel,
+                                qazaListState = qazaListState,
+                                settingsListState = settingsListState,
+                                onOpenQazaTab = { onSelectTab(VakitTab.QAZA) },
+                                contentPadding = contentPadding,
+                            )
                         }
                     }
                 }
 
-                // Layer 2 (Sibling outside pageBackdrop): Pure progressive blur at scroll edges &
-                // authentic 1:1 iOS 27 Liquid Glass navigation (bottom in portrait, right-vertical in landscape).
+                // Layer 2 (Sibling outside pageBackdrop): Permanently-mounted progressive edge blurs
+                // (animated alpha -> zero shader creation jank on tab tap) & authentic iOS 27 Liquid Glass nav.
                 CompositionLocalProvider(
                     LocalGlassBackdrop provides pageBackdrop,
                     LocalBlurBackdrop provides pageBackdrop,
                 ) {
-                    // Top edge pure progressive blur when scrolled content passes under status bar
-                    if (topEdgeHasScrolledContent) {
-                        VakitProgressiveEdgeVeil(
-                            edge = ProgressiveEdge.TOP,
-                            backdrop = pageBackdrop,
-                            surfaceColor = colors.groupedBackground,
-                            blurActive = true,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .fillMaxWidth()
-                                .height(statusBarTop + 28.dp),
-                        )
-                    }
+                    VakitProgressiveEdgeVeil(
+                        edge = ProgressiveEdge.TOP,
+                        backdrop = pageBackdrop,
+                        surfaceColor = colors.groupedBackground,
+                        blurActive = topEdgeHasScrolledContent,
+                        blurAlphaProvider = { topBlurAlphaState.value },
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(statusBarTop + 28.dp),
+                    )
 
                     if (isLandscape) {
-                        // Pure progressive bottom edge blur only when scrollable list content extends beneath
-                        if (bottomEdgeHasScrollableContent) {
-                            VakitProgressiveEdgeVeil(
-                                edge = ProgressiveEdge.BOTTOM,
-                                backdrop = pageBackdrop,
-                                surfaceColor = colors.groupedBackground,
-                                blurActive = true,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .height(safeBottom + 28.dp),
-                            )
-                        }
+                        VakitProgressiveEdgeVeil(
+                            edge = ProgressiveEdge.BOTTOM,
+                            backdrop = pageBackdrop,
+                            surfaceColor = colors.groupedBackground,
+                            blurActive = bottomEdgeHasScrollableContent,
+                            blurAlphaProvider = { if (bottomEdgeHasScrollableContent) bottomBlurAlphaState.value else 0f },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(safeBottom + 28.dp),
+                        )
 
-                        // Floating right-side vertical Liquid Glass navigation bar refracting real pageBackdrop
                         VakitRightVerticalNavigationBar(
                             activeTab = activeTab,
-                            onSelectTab = { selected ->
-                                activeTab = selected
-                                navigationScrollState.expand()
-                            },
-                            onReselectTab = { reselected ->
-                                navigationScrollState.expand()
-                                when (reselected) {
-                                    VakitTab.TODAY -> viewModel.selectToday()
-                                    VakitTab.QAZA -> scope.launch { qazaListState.animateScrollToItem(0) }
-                                    VakitTab.SETTINGS -> scope.launch { settingsListState.animateScrollToItem(0) }
-                                }
-                            },
+                            onSelectTab = onSelectTab,
+                            onReselectTab = onReselectTab,
                             backdrop = pageBackdrop,
                             hapticsEnabled = uiState.state.hapticsEnabled,
                             endInset = safeEnd,
                             modifier = Modifier.align(Alignment.CenterEnd),
                         )
                     } else {
-                        // Pure progressive bottom edge blur behind bottom floating nav bar on scrolling tabs
-                        if (bottomEdgeHasScrollableContent || activeTab != VakitTab.TODAY) {
-                            VakitProgressiveEdgeVeil(
-                                edge = ProgressiveEdge.BOTTOM,
-                                backdrop = pageBackdrop,
-                                surfaceColor = colors.groupedBackground,
-                                blurActive = true,
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .height(bottomBarClearance + 20.dp),
-                            )
-                        }
+                        VakitProgressiveEdgeVeil(
+                            edge = ProgressiveEdge.BOTTOM,
+                            backdrop = pageBackdrop,
+                            surfaceColor = colors.groupedBackground,
+                            blurActive = showBottomEdgeBlur,
+                            blurAlphaProvider = { bottomBlurAlphaState.value },
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .height(bottomBarClearance + 20.dp),
+                        )
 
                         VakitIosNavigationBar(
                             activeTab = activeTab,
-                            onSelectTab = { selected ->
-                                activeTab = selected
-                                navigationScrollState.expand()
-                            },
-                            onReselectTab = { reselected ->
-                                navigationScrollState.expand()
-                                when (reselected) {
-                                    VakitTab.TODAY -> viewModel.selectToday()
-                                    VakitTab.QAZA -> scope.launch { qazaListState.animateScrollToItem(0) }
-                                    VakitTab.SETTINGS -> scope.launch { settingsListState.animateScrollToItem(0) }
-                                }
-                            },
+                            onSelectTab = onSelectTab,
+                            onReselectTab = onReselectTab,
                             style = bottomBarStyle,
                             windowInsets = bottomBarInsets,
                             bottomMargin = bottomBarMargin,
@@ -389,3 +355,133 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
         }
     }
 }
+
+/**
+ * Retained + silently pre-warmed root tab host that eliminates the tap-to-switch micro-stutter:
+ * - On cold launch (`prewarmStage == 0`), only the active tab composes for instant startup.
+ * - ~280ms after first frame (`prewarmStage == 1`), the remaining two tabs compose & render
+ *   at alpha=0 behind the active tab for 2 frames to warm Compose slots, SF Symbol glyphs, and
+ *   GPU shaders completely off-sight.
+ * - Thereafter (`prewarmStage == 2`), inactive tabs remain warm in composition but are NOT placed
+ *   (zero draw cost, zero touch interception), so tapping any tab in the Liquid Glass nav bar
+ *   performs a sub-millisecond placement swap without colliding with the glass lens leap animation.
+ */
+@Composable
+private fun VakitRetainedTabHost(
+    activeTab: VakitTab,
+    uiState: VakitUiState,
+    viewModel: VakitViewModel,
+    qazaListState: LazyListState,
+    settingsListState: LazyListState,
+    onOpenQazaTab: () -> Unit,
+    contentPadding: PaddingValues,
+) {
+    var prewarmStage by remember { mutableIntStateOf(0) }
+    var everMountedTabs by remember { mutableStateOf(setOf(activeTab)) }
+
+    if (activeTab !in everMountedTabs) {
+        everMountedTabs = everMountedTabs + activeTab
+    }
+
+    LaunchedEffect(Unit) {
+        delay(280L)
+        everMountedTabs = VakitTab.entries.toSet()
+        prewarmStage = 1
+        withFrameNanos { }
+        withFrameNanos { }
+        prewarmStage = 2
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (VakitTab.TODAY in everMountedTabs) {
+            val isActive = activeTab == VakitTab.TODAY
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .retainedTabSlot(
+                        isActive = isActive,
+                        isPrewarming = !isActive && prewarmStage == 1,
+                    ),
+            ) {
+                TodayScreen(
+                    uiState = uiState,
+                    onSwipePrayer = viewModel::swipePrayerForDate,
+                    onUpdatePrayerStatus = viewModel::updateDayPrayerStatusForDate,
+                    onUndoSwipe = viewModel::undoLastSwipeOnCurrentDay,
+                    onPreviousDay = viewModel::selectPreviousDay,
+                    onNextDay = viewModel::selectNextDay,
+                    onJumpToToday = viewModel::selectToday,
+                    onOpenQazaTab = onOpenQazaTab,
+                    isTabActive = isActive,
+                    contentPadding = contentPadding,
+                )
+            }
+        }
+
+        if (VakitTab.QAZA in everMountedTabs) {
+            val isActive = activeTab == VakitTab.QAZA
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .retainedTabSlot(
+                        isActive = isActive,
+                        isPrewarming = !isActive && prewarmStage == 1,
+                    ),
+            ) {
+                QazaScreen(
+                    uiState = uiState,
+                    listState = qazaListState,
+                    onCompleteSingleQaza = { prayer ->
+                        viewModel.completeSingleQaza(prayer, 1)
+                    },
+                    onCompleteFullDayQaza = viewModel::completeFullDayQaza,
+                    onUndoLastQaza = viewModel::undoLastQazaCompletion,
+                    onSetExactQaza = viewModel::setExactQazaCount,
+                    onApplyCalculatedQaza = viewModel::applyCalculatedQaza,
+                    contentPadding = contentPadding,
+                )
+            }
+        }
+
+        if (VakitTab.SETTINGS in everMountedTabs) {
+            val isActive = activeTab == VakitTab.SETTINGS
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .retainedTabSlot(
+                        isActive = isActive,
+                        isPrewarming = !isActive && prewarmStage == 1,
+                    ),
+            ) {
+                SettingsScreen(
+                    uiState = uiState,
+                    listState = settingsListState,
+                    onReminderEnabledChange = viewModel::setReminderEnabled,
+                    onReminderTimeChange = viewModel::setReminderTime,
+                    onSkipReminderIfDoneChange = viewModel::setSkipReminderIfDone,
+                    onSendTestNotification = { viewModel.sendTestNotification() },
+                    onThemeModeChange = viewModel::setThemeMode,
+                    onHapticsChange = viewModel::setHapticsEnabled,
+                    onResetToday = viewModel::resetSelectedDay,
+                    contentPadding = contentPadding,
+                )
+            }
+        }
+    }
+}
+
+private fun Modifier.retainedTabSlot(
+    isActive: Boolean,
+    isPrewarming: Boolean,
+): Modifier = this
+    .zIndex(if (isActive) 1f else -1f)
+    .layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) {
+            when {
+                isActive -> placeable.place(0, 0)
+                isPrewarming -> placeable.placeWithLayer(0, 0) { alpha = 0f }
+                // Inactive & already pre-warmed: keep composition/layout warm, skip draw & hit-test completely
+            }
+        }
+    }
