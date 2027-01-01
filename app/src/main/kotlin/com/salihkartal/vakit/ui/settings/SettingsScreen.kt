@@ -240,7 +240,7 @@ fun SettingsScreen(
                     )
                     GlasmioSwitchPreference(
                         title = { GlasmioListRowText("Gün Tamamsa Sessiz Kal", modifier = Modifier.fillMaxWidth()) },
-                        description = "6 vakit işaretlendiyse bildirim gönderme",
+                        description = "5 vakit işaretlendiyse bildirim gönderme",
                         icon = {
                             IosIconBadge(
                                 systemName = "moon.fill",

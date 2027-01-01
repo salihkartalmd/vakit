@@ -66,13 +66,13 @@ class TodayScreenStateTest {
         assertTrue(content is TodayContentState.Completed)
         val completed = content as TodayContentState.Completed
         assertEquals(today.toString(), completed.dateIso)
-        assertEquals(6, completed.prayedCount)
+        assertEquals(5, completed.prayedCount)
         assertEquals(0, completed.missedCount)
         assertTrue(loadedUiState.pendingPrayers.isEmpty())
     }
 
     @Test
-    fun swipingAllSixCardsTransitionsCleanlyFromNonEmptyDeckToCompleted() {
+    fun swipingAllFiveCardsTransitionsCleanlyFromNonEmptyDeckToCompleted() {
         var state = VakitState()
         val dateIso = today.toString()
 
@@ -87,7 +87,7 @@ class TodayScreenStateTest {
             val beforeContent = beforeUi.toTodayContentState()
             assertTrue(beforeContent is TodayContentState.Deck)
             val deck = beforeContent as TodayContentState.Deck
-            assertEquals(6 - index, deck.pendingPrayers.size)
+            assertEquals(5 - index, deck.pendingPrayers.size)
             assertEquals(prayer, deck.pendingPrayers.first())
 
             val status = if (index % 2 == 0) PrayerStatus.PRAYED else PrayerStatus.MISSED
@@ -108,8 +108,8 @@ class TodayScreenStateTest {
         assertTrue(finalContent is TodayContentState.Completed)
         val completed = finalContent as TodayContentState.Completed
         assertEquals(3, completed.prayedCount)
-        assertEquals(3, completed.missedCount)
-        assertEquals(3, completed.totalQazaRemaining)
+        assertEquals(2, completed.missedCount)
+        assertEquals(2, completed.totalQazaRemaining)
         assertEquals(PrayerType.ordered.size, completed.statuses.size)
         assertTrue(completed.canUndoSwipe)
     }
@@ -122,11 +122,11 @@ class TodayScreenStateTest {
             statusFor = { if (it == PrayerType.SABAH) PrayerStatus.MISSED else PrayerStatus.PRAYED },
         )
 
-        // Start on today (6 cards pending -> Deck)
+        // Start on today (5 cards pending -> Deck)
         val todayUi = buildVakitUiState(state, today, today, emptyList(), isLoaded = true)
         val todayContent = todayUi.toTodayContentState()
         assertTrue(todayContent is TodayContentState.Deck)
-        assertEquals(6, (todayContent as TodayContentState.Deck).pendingPrayers.size)
+        assertEquals(5, (todayContent as TodayContentState.Deck).pendingPrayers.size)
 
         // Switch to yesterday (0 cards pending -> Completed)
         val yesterdayUi = buildVakitUiState(state, yesterday, today, emptyList(), isLoaded = true)
@@ -139,10 +139,10 @@ class TodayScreenStateTest {
         assertTrue(yesterdayContent is TodayContentState.Completed)
         val completed = yesterdayContent as TodayContentState.Completed
         assertEquals(yesterday.toString(), completed.dateIso)
-        assertEquals(5, completed.prayedCount)
+        assertEquals(4, completed.prayedCount)
         assertEquals(1, completed.missedCount)
         assertEquals(PrayerStatus.MISSED, completed.statuses[PrayerType.SABAH])
-        assertEquals(PrayerStatus.PRAYED, completed.statuses[PrayerType.VITIR])
+        assertEquals(PrayerStatus.PRAYED, completed.statuses[PrayerType.YATSI])
     }
 
     @Test
@@ -150,7 +150,7 @@ class TodayScreenStateTest {
         var state = VakitState()
         // twoDaysAgo: completed (all prayed)
         state = completeAllPrayers(state, twoDaysAgo) { PrayerStatus.PRAYED }
-        // yesterday: partial (2 done, 4 pending)
+        // yesterday: partial (2 done, 3 pending)
         state = VakitReducer.setPrayerStatus(state, yesterday.toString(), PrayerType.SABAH, PrayerStatus.PRAYED)
         state = VakitReducer.setPrayerStatus(state, yesterday.toString(), PrayerType.OGLE, PrayerStatus.MISSED)
         // today: completed (all missed)
@@ -167,7 +167,7 @@ class TodayScreenStateTest {
                 is TodayContentState.Completed -> {
                     assertTrue(ui.pendingPrayers.isEmpty())
                     assertEquals(date.toString(), content.dateIso)
-                    assertEquals(6, content.prayedCount + content.missedCount)
+                    assertEquals(5, content.prayedCount + content.missedCount)
                 }
                 TodayContentState.Loading -> throw AssertionError("Expected loaded state")
             }
@@ -179,21 +179,21 @@ class TodayScreenStateTest {
         var state = completeAllPrayers(VakitState(), yesterday) { PrayerStatus.PRAYED }
         val dateIso = yesterday.toString()
 
-        // Edit VITIR from PRAYED -> MISSED while staying completed
-        state = VakitReducer.setPrayerStatus(state, dateIso, PrayerType.VITIR, PrayerStatus.MISSED)
+        // Edit YATSI from PRAYED -> MISSED while staying completed
+        state = VakitReducer.setPrayerStatus(state, dateIso, PrayerType.YATSI, PrayerStatus.MISSED)
         val afterEditMissed = buildVakitUiState(state, yesterday, today, emptyList(), isLoaded = true)
             .toTodayContentState() as TodayContentState.Completed
-        assertEquals(5, afterEditMissed.prayedCount)
+        assertEquals(4, afterEditMissed.prayedCount)
         assertEquals(1, afterEditMissed.missedCount)
         assertEquals(1, afterEditMissed.totalQazaRemaining)
 
-        // Undo / move VITIR back to PENDING -> transitions Completed -> Deck with 1 card
-        state = VakitReducer.setPrayerStatus(state, dateIso, PrayerType.VITIR, PrayerStatus.PENDING)
+        // Undo / move YATSI back to PENDING -> transitions Completed -> Deck with 1 card
+        state = VakitReducer.setPrayerStatus(state, dateIso, PrayerType.YATSI, PrayerStatus.PENDING)
         val afterUndo = buildVakitUiState(state, yesterday, today, emptyList(), isLoaded = true)
         assertFalse(afterUndo.isDayCompleted)
         assertEquals(0, afterUndo.state.totalQazaRemaining)
         val deck = afterUndo.toTodayContentState() as TodayContentState.Deck
-        assertEquals(listOf(PrayerType.VITIR), deck.pendingPrayers)
+        assertEquals(listOf(PrayerType.YATSI), deck.pendingPrayers)
     }
 
     @Test

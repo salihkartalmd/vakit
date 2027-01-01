@@ -597,7 +597,7 @@ private fun SummaryHeroCard(
                     modifier = Modifier.weight(1f),
                 )
                 HeroMetricCell(
-                    label = "Tam (6/6)",
+                    label = "Tam (5/5)",
                     value = "${numberFormat.format(summary.perfectDays)} gün",
                     dotColor = goldColor,
                     modifier = Modifier.weight(1f),
@@ -721,7 +721,7 @@ private fun WeeklyBreakdownCard(
                             maxLines = 1,
                         )
 
-                        // 6 stacked prayer blocks (bottom = prayed, middle = missed, top = pending)
+                        // 5 stacked prayer blocks (bottom = prayed, middle = missed, top = pending)
                         Column(
                             modifier = Modifier
                                 .width(22.dp)
@@ -915,7 +915,7 @@ private fun MonthlyHeatmapCard(
                 horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CalendarLegendChip("Tam 6/6", prayedColor)
+                CalendarLegendChip("Tam 5/5", prayedColor)
                 CalendarLegendChip("Kısmi", prayedColor.copy(alpha = 0.38f))
                 CalendarLegendChip("Karma", goldColor.copy(alpha = 0.48f))
                 CalendarLegendChip("Kaza", missedColor.copy(alpha = 0.60f))
@@ -1074,7 +1074,7 @@ private fun StreakOverviewList(
     GlasmioGroupedList {
         GlasmioListRow(
             title = "Güncel Seri",
-            subtitle = "Kesintisiz 6/6 tam kılınan gün",
+            subtitle = "Kesintisiz 5/5 tam kılınan gün",
             leading = {
                 IosIconBadge(
                     systemName = "sparkles",

@@ -232,7 +232,7 @@ fun QazaScreen(
                         }
                     }
 
-                    // Proportional 6-vakit stacked iOS bar with soft rounded segments
+                    // Proportional 5-vakit stacked iOS bar with soft rounded segments
                     if (totalRemaining > 0) {
                         Row(
                             modifier = Modifier

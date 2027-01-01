@@ -36,7 +36,7 @@ class VakitStateCodecAndEdgeCasesTest {
         val decoded = VakitStateCodec.decode(raw)
         assertEquals(0, decoded.qazaCountFor(PrayerType.SABAH))
         assertEquals(12, decoded.qazaCountFor(PrayerType.OGLE))
-        assertEquals(0, decoded.qazaCountFor(PrayerType.VITIR))
+        assertEquals(0, decoded.qazaCountFor(PrayerType.YATSI))
         assertEquals(PrayerType.ordered.size, decoded.qazaPool.size)
         assertEquals(0, decoded.qazaCompletedTodayCount)
         assertEquals(0, decoded.totalQazaCompletedAllTime)
@@ -55,7 +55,7 @@ class VakitStateCodecAndEdgeCasesTest {
         )
         state = VakitReducer.setPrayerStatus(state, "2026-12-23", PrayerType.SABAH, PrayerStatus.MISSED)
         state = VakitReducer.setPrayerStatus(state, "2026-12-23", PrayerType.OGLE, PrayerStatus.PRAYED)
-        state = VakitReducer.setPrayerStatus(state, "2026-12-24", PrayerType.VITIR, PrayerStatus.MISSED)
+        state = VakitReducer.setPrayerStatus(state, "2026-12-24", PrayerType.YATSI, PrayerStatus.MISSED)
 
         val encoded = VakitStateCodec.encode(state)
         val decoded = VakitStateCodec.decode(encoded)
@@ -64,7 +64,7 @@ class VakitStateCodecAndEdgeCasesTest {
         assertEquals(PrayerStatus.MISSED, decoded.statusFor("2026-12-23", PrayerType.SABAH))
         assertEquals(PrayerStatus.PRAYED, decoded.statusFor("2026-12-23", PrayerType.OGLE))
         assertEquals(1, decoded.qazaCountFor(PrayerType.SABAH))
-        assertEquals(1, decoded.qazaCountFor(PrayerType.VITIR))
+        assertEquals(1, decoded.qazaCountFor(PrayerType.YATSI))
         assertEquals(ThemeMode.DARK, decoded.themeMode)
     }
 
@@ -75,13 +75,13 @@ class VakitStateCodecAndEdgeCasesTest {
             state = VakitReducer.setPrayerStatus(state, "2026-12-23", prayer, PrayerStatus.MISSED)
             state = VakitReducer.setPrayerStatus(state, "2026-12-24", prayer, PrayerStatus.MISSED)
         }
-        assertEquals(12, state.totalQazaRemaining)
+        assertEquals(10, state.totalQazaRemaining)
         assertTrue(state.pendingPrayersFor("2026-12-23").isEmpty())
 
         val afterReset = VakitReducer.resetDay(state, "2026-12-23")
-        assertEquals(6, afterReset.pendingPrayersFor("2026-12-23").size)
+        assertEquals(5, afterReset.pendingPrayersFor("2026-12-23").size)
         assertTrue(afterReset.pendingPrayersFor("2026-12-24").isEmpty())
-        assertEquals(6, afterReset.totalQazaRemaining)
+        assertEquals(5, afterReset.totalQazaRemaining)
         assertTrue(PrayerType.ordered.all { afterReset.qazaCountFor(it) == 1 })
     }
 
@@ -128,6 +128,9 @@ class VakitStateCodecAndEdgeCasesTest {
                 "2026-12-23": {
                   "SABAH": "PRAYED",
                   "OGLE": "PRAYED"
+                },
+                "2026-12-24": {
+                  "VITIR": "PRAYED"
                 }
               },
               "qazaPool": {
@@ -153,21 +156,22 @@ class VakitStateCodecAndEdgeCasesTest {
         val decoded = VakitStateCodec.decode(exactV100Payload)
 
         assertEquals(1, decoded.schemaVersion)
+        // Legacy VITIR-only day ("2026-12-24") is pruned; the other 3 days stay intact
         assertEquals(3, decoded.dailyLogs.size)
         assertEquals(PrayerStatus.MISSED, decoded.statusFor("2025-11-15", PrayerType.IKINDI))
-        assertEquals(PrayerStatus.MISSED, decoded.statusFor("2025-11-15", PrayerType.VITIR))
+        assertEquals(PrayerStatus.PRAYED, decoded.statusFor("2025-11-15", PrayerType.YATSI))
         assertTrue(decoded.pendingPrayersFor("2025-11-15").isEmpty())
-        assertEquals(5, decoded.prayedCountFor("2026-12-22"))
+        assertEquals(4, decoded.prayedCountFor("2026-12-22"))
         assertEquals(1, decoded.missedCountFor("2026-12-22"))
-        assertEquals(4, decoded.pendingPrayersFor("2026-12-23").size)
+        assertEquals(3, decoded.pendingPrayersFor("2026-12-23").size)
 
         assertEquals(42, decoded.qazaCountFor(PrayerType.SABAH))
         assertEquals(38, decoded.qazaCountFor(PrayerType.OGLE))
         assertEquals(45, decoded.qazaCountFor(PrayerType.IKINDI))
         assertEquals(27, decoded.qazaCountFor(PrayerType.AKSAM))
         assertEquals(51, decoded.qazaCountFor(PrayerType.YATSI))
-        assertEquals(50, decoded.qazaCountFor(PrayerType.VITIR))
-        assertEquals(253, decoded.totalQazaRemaining)
+        assertEquals(5, decoded.qazaPool.size)
+        assertEquals(203, decoded.totalQazaRemaining)
 
         assertEquals("2026-12-23", decoded.qazaCompletedTodayDate)
         assertEquals(4, decoded.qazaCompletedTodayCount)

@@ -70,9 +70,9 @@ class NavScrubLogicTest {
     @Test
     fun everyPrayerHasDistinctNonBlankSfSymbolName() {
         val names = PrayerType.ordered.map { it.sfSymbolName() }
-        assertEquals(6, names.size)
+        assertEquals(5, names.size)
         assertTrue(names.all { it.isNotBlank() })
-        assertEquals(6, names.toSet().size)
+        assertEquals(5, names.toSet().size)
     }
 
     @Test

@@ -281,7 +281,7 @@ object VakitAnalytics {
 
         val perfectSet = perfectDates.toHashSet()
 
-        // Current streak: if today is already 6/6, start from today; otherwise keep yesterday's active streak alive.
+        // Current streak: if today is already 5/5, start from today; otherwise keep yesterday's active streak alive.
         var cursor = if (today in perfectSet) today else today.minusDays(1)
         var currentStreak = 0
         while (cursor in perfectSet) {

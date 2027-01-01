@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -47,7 +46,6 @@ import kotlin.math.sin
 
 private val WarmIvory = Color(0xFFFFFCF5)
 private val LanternGold = Color(0xFFFFDE8F)
-private val LanternAmber = Color(0xFFFFA542)
 private val TwoPi = (2.0 * PI).toFloat()
 
 /**
@@ -179,7 +177,6 @@ fun PrayerCelestialCanvas(
                             PrayerType.IKINDI -> drawLightIkindiAnimation(palette, paths, dx, dy, t, isLandscapeCard)
                             PrayerType.AKSAM -> drawLightAksamAnimation(palette, paths, dx, dy, t, isLandscapeCard)
                             PrayerType.YATSI -> drawLightYatsiAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-                            PrayerType.VITIR -> drawLightVitirAnimation(palette, paths, dx, dy, t, isLandscapeCard)
                         }
                     } else {
                         when (prayer) {
@@ -188,7 +185,6 @@ fun PrayerCelestialCanvas(
                             PrayerType.IKINDI -> drawDarkIkindiAnimation(palette, paths, dx, dy, t, isLandscapeCard)
                             PrayerType.AKSAM -> drawDarkAksamAnimation(palette, paths, dx, dy, t, isLandscapeCard)
                             PrayerType.YATSI -> drawDarkYatsiAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-                            PrayerType.VITIR -> drawDarkVitirAnimation(palette, paths, dx, dy, t, isLandscapeCard)
                         }
                     }
 
@@ -1011,94 +1007,6 @@ private fun DrawScope.drawLightYatsiAnimation(
     }
 }
 
-/**
- * LIGHT VITIR: Enchanted wisteria-lavender sanctuary with 3 gently pendulum-swaying glowing
- * pastel lanterns, rising golden fireflies, dreamy clouds, and serene crescent.
- */
-private fun DrawScope.drawLightVitirAnimation(
-    p: PrayerPalette,
-    paths: ScenePaths,
-    dx: Float,
-    dy: Float,
-    t: Float,
-    isLandscape: Boolean,
-) {
-    val w = size.width
-    val h = size.height
-    val minDim = min(w, h)
-    val farDx = dx * w * 0.03f
-    val farDy = dy * h * 0.02f
-    val midDx = dx * w * 0.06f
-    val midDy = dy * h * 0.03f
-    val nearDx = dx * w * 0.09f
-    val nearDy = dy * h * 0.04f
-
-    // Serene crescent nestled at upper-left
-    val crescentC = Offset(w * 0.22f + farDx, h * 0.22f + farDy)
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(p.celestialHalo.copy(alpha = 0.36f), Color.Transparent),
-            center = crescentC,
-            radius = 36.dp.toPx(),
-        ),
-        radius = 36.dp.toPx(),
-        center = crescentC,
-    )
-    drawCrescentShape(
-        center = crescentC,
-        radius = 15.dp.toPx(),
-        cutOffsetX = 0.42f,
-        cutOffsetY = -0.20f,
-        cutScale = 0.85f,
-        color = p.celestialCore,
-        paths = paths,
-    )
-
-    // Soft lavender clouds drifting gently
-    val c1 = wrapX(w * 0.45f + t * w * 0.48f, w, w * 0.28f) + farDx
-    drawStylizedCloud(
-        center = Offset(c1, h * 0.56f + farDy),
-        scale = minDim * 0.0026f,
-        topColor = Color(0xFFEBD7FF).copy(alpha = 0.32f),
-        bellyColor = Color(0xFF5D4394).copy(alpha = 0.26f),
-        path = paths.cloud,
-    )
-
-    // 3 Gently pendulum-swaying glowing golden sanctuary lanterns
-    val lanterns = arrayOf(
-        floatArrayOf(0.56f, 0.24f, 0.82f, 0.0f),
-        floatArrayOf(0.75f, 0.35f, 1.08f, 1.7f),
-        floatArrayOf(0.89f, 0.20f, 0.72f, 3.1f),
-    )
-    lanterns.forEach { cfg ->
-        val anchorX = w * cfg[0] + nearDx * (0.65f + cfg[2] * 0.25f)
-        val cordLen = h * cfg[1] + nearDy * 0.4f
-        val swingDeg = sin(t * TwoPi * 2f + cfg[3]) * (4.2f / cfg[2])
-        drawSwayingLantern(
-            anchor = Offset(anchorX, -8.dp.toPx()),
-            cordLength = cordLen,
-            scale = cfg[2] * (if (isLandscape) 0.84f else 1.0f),
-            swingDeg = swingDeg,
-            flicker = (sin(t * TwoPi * 6f + cfg[3]) + 1f) * 0.5f,
-            isDark = false,
-            paths = paths,
-        )
-    }
-
-    // Rising golden fireflies / lantern embers
-    drawRisingEmbers(t = t, count = 11, dx = midDx, color = LanternGold, alphaScale = 0.80f)
-
-    // Quiet lavender sanctuary hills at bottom
-    drawRollingHill(
-        path = paths.p3,
-        baseY = h * (if (isLandscape) 0.82f else 0.79f) + nearDy,
-        amp = h * 0.045f,
-        phase = 2.6f,
-        dx = nearDx,
-        color = p.sceneryNear.copy(alpha = 0.88f),
-    )
-}
-
 // ============================================================================================
 // DARK MODE — CINEMATIC LUMINOUS NOCTURNAL ANIMATIONS
 // ============================================================================================
@@ -1674,96 +1582,6 @@ private fun DrawScope.drawDarkYatsiAnimation(
     }
 }
 
-/**
- * DARK VITIR: Deep velvet obsidian-violet sanctuary with 3 gently swaying luminous Ottoman
- * kandil lanterns, flickering inner flames, warm amber volumetric glow pools, and rising embers.
- */
-private fun DrawScope.drawDarkVitirAnimation(
-    p: PrayerPalette,
-    paths: ScenePaths,
-    dx: Float,
-    dy: Float,
-    t: Float,
-    isLandscape: Boolean,
-) {
-    val w = size.width
-    val h = size.height
-    val minDim = min(w, h)
-    val farDx = dx * w * 0.03f
-    val farDy = dy * h * 0.02f
-    val midDx = dx * w * 0.06f
-    val nearDx = dx * w * 0.09f
-    val nearDy = dy * h * 0.04f
-
-    val pulse = (sin(t * TwoPi * 2f) + 1f) * 0.5f
-
-    // Warm sanctuary ambient light pool from below
-    val poolC = Offset(w * 0.68f + midDx, h * 0.68f)
-    val poolR = minDim * (0.64f + pulse * 0.08f)
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(LanternGold.copy(alpha = 0.24f), LanternAmber.copy(alpha = 0.12f), Color.Transparent),
-            center = poolC,
-            radius = poolR.coerceAtLeast(1f),
-        ),
-        radius = poolR,
-        center = poolC,
-    )
-
-    // Quiet sanctuary stars
-    for (i in 0 until 8) {
-        val sx = w * (0.12f + ((i * 31) % 72) / 100f) + farDx
-        val sy = h * (0.12f + ((i * 17) % 44) / 100f) + farDy
-        val twinkle = 0.25f + 0.65f * ((sin(t * TwoPi * 5f + i * 1.4f) + 1f) * 0.5f)
-        drawCircle(color = LanternGold.copy(alpha = twinkle * 0.68f), radius = 1.5.dp.toPx(), center = Offset(sx, sy))
-    }
-
-    // Intimate glowing crescent at upper-left
-    val crescentC = Offset(w * 0.21f + farDx, h * 0.21f + farDy)
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(LanternGold.copy(alpha = 0.28f), Color.Transparent),
-            center = crescentC,
-            radius = 30.dp.toPx(),
-        ),
-        radius = 30.dp.toPx(),
-        center = crescentC,
-    )
-    drawCrescentShape(
-        center = crescentC,
-        radius = 13.dp.toPx(),
-        cutOffsetX = 0.42f,
-        cutOffsetY = -0.18f,
-        cutScale = 0.85f,
-        color = WarmIvory.copy(alpha = 0.92f),
-        paths = paths,
-    )
-
-    // 3 Gently pendulum-swaying glowing Ottoman kandil lanterns
-    val lanterns = arrayOf(
-        floatArrayOf(0.55f, 0.25f, 0.82f, 0.2f),
-        floatArrayOf(0.75f, 0.37f, 1.12f, 2.0f),
-        floatArrayOf(0.89f, 0.21f, 0.72f, 3.6f),
-    )
-    lanterns.forEach { cfg ->
-        val anchorX = w * cfg[0] + nearDx * (0.65f + cfg[2] * 0.25f)
-        val cordLen = h * cfg[1] + nearDy * 0.4f
-        val swingDeg = sin(t * TwoPi * 2f + cfg[3]) * (4.6f / cfg[2])
-        drawSwayingLantern(
-            anchor = Offset(anchorX, -8.dp.toPx()),
-            cordLength = cordLen,
-            scale = cfg[2] * (if (isLandscape) 0.84f else 1.0f),
-            swingDeg = swingDeg,
-            flicker = (sin(t * TwoPi * 7f + cfg[3]) + 1f) * 0.5f,
-            isDark = true,
-            paths = paths,
-        )
-    }
-
-    // Rising golden lantern embers
-    drawRisingEmbers(t = t, count = 13, dx = midDx, color = LanternGold, alphaScale = 0.86f)
-}
-
 // ============================================================================================
 // SHARED ANIMATED VECTOR BUILDING BLOCKS (ZERO PER-FRAME PATH ALLOCATION)
 // ============================================================================================
@@ -2051,92 +1869,6 @@ private fun DrawScope.drawShootingStar(
         cap = StrokeCap.Round,
     )
     drawCircle(color = WarmIvory.copy(alpha = alpha), radius = 2.2.dp.toPx(), center = Offset(headX, headY))
-}
-
-private fun DrawScope.drawSwayingLantern(
-    anchor: Offset,
-    cordLength: Float,
-    scale: Float,
-    swingDeg: Float,
-    flicker: Float,
-    isDark: Boolean,
-    paths: ScenePaths,
-) {
-    rotate(degrees = swingDeg, pivot = anchor) {
-        val topY = anchor.y + cordLength
-        val vesselW = 13.dp.toPx() * scale
-        val vesselH = 30.dp.toPx() * scale
-        val flameC = Offset(anchor.x, topY + vesselH * 0.56f)
-
-        // Delicate suspension cord
-        drawLine(
-            color = LanternGold.copy(alpha = if (isDark) 0.42f else 0.50f),
-            start = anchor,
-            end = Offset(anchor.x, topY),
-            strokeWidth = 1.dp.toPx(),
-        )
-
-        // Warm pulsing lantern halo
-        val auraR = (42.dp.toPx() * scale * (0.92f + flicker * 0.16f)).coerceAtLeast(1f)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    LanternGold.copy(alpha = (if (isDark) 0.46f else 0.42f) + flicker * 0.12f),
-                    LanternAmber.copy(alpha = if (isDark) 0.18f else 0.15f),
-                    Color.Transparent,
-                ),
-                center = flameC,
-                radius = auraR,
-            ),
-            radius = auraR,
-            center = flameC,
-        )
-
-        // Ottoman kandil teardrop body
-        paths.p1.reset()
-        paths.p1.moveTo(anchor.x, topY)
-        paths.p1.cubicTo(
-            anchor.x + vesselW, topY + vesselH * 0.28f,
-            anchor.x + vesselW * 0.86f, topY + vesselH * 0.78f,
-            anchor.x, topY + vesselH,
-        )
-        paths.p1.cubicTo(
-            anchor.x - vesselW * 0.86f, topY + vesselH * 0.78f,
-            anchor.x - vesselW, topY + vesselH * 0.28f,
-            anchor.x, topY,
-        )
-        paths.p1.close()
-
-        drawPath(
-            path = paths.p1,
-            color = LanternGold.copy(alpha = if (isDark) 0.20f else 0.28f),
-            style = Fill,
-        )
-        drawPath(
-            path = paths.p1,
-            color = LanternGold.copy(alpha = if (isDark) 0.72f else 0.78f),
-            style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-        )
-
-        // Finial tassel tip
-        drawLine(
-            color = LanternGold.copy(alpha = 0.65f),
-            start = Offset(anchor.x, topY + vesselH),
-            end = Offset(anchor.x, topY + vesselH + 7.dp.toPx() * scale),
-            strokeWidth = 1.1.dp.toPx(),
-            cap = StrokeCap.Round,
-        )
-
-        // Flickering warm inner flame droplet
-        val fH = 8.dp.toPx() * scale * (0.90f + flicker * 0.18f)
-        val fW = 3.6.dp.toPx() * scale
-        paths.p2.reset()
-        paths.p2.moveTo(flameC.x, flameC.y - fH * 0.65f)
-        paths.p2.cubicTo(flameC.x + fW, flameC.y, flameC.x + fW * 0.7f, flameC.y + fH * 0.55f, flameC.x, flameC.y + fH * 0.55f)
-        paths.p2.cubicTo(flameC.x - fW * 0.7f, flameC.y + fH * 0.55f, flameC.x - fW, flameC.y, flameC.x, flameC.y - fH * 0.65f)
-        paths.p2.close()
-        drawPath(path = paths.p2, color = WarmIvory.copy(alpha = 0.94f))
-    }
 }
 
 private fun DrawScope.drawRisingEmbers(

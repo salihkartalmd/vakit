@@ -1528,7 +1528,7 @@ private fun TodayIosCompletedPane(
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = if (isPerfect) {
-                                    "6 vaktin tamamı eksiksiz işaretlendi."
+                                    "5 vaktin tamamı eksiksiz işaretlendi."
                                 } else {
                                     "${completed.prayedCount} kılındı, ${completed.missedCount} vakit kaza havuzuna eklendi."
                                 },

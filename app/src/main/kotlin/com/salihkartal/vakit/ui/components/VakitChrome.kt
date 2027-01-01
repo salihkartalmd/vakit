@@ -82,7 +82,6 @@ fun PrayerType.sfSymbolName(): String = when (this) {
     PrayerType.IKINDI -> "sun.haze.fill"
     PrayerType.AKSAM -> "sunset.fill"
     PrayerType.YATSI -> "moon.stars.fill"
-    PrayerType.VITIR -> "sparkles"
 }
 
 /**

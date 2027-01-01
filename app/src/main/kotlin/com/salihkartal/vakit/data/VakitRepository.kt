@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
 import java.io.IOException
 
 private val Context.vakitDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -28,13 +31,59 @@ internal object VakitStateCodec {
         isLenient = true
     }
 
+    private val validPrayerKeys: Set<String> = PrayerType.entries.map { it.name }.toSet()
+
     fun decode(raw: String?): VakitState {
         if (raw.isNullOrBlank()) return VakitState()
         return runCatching {
-            normalize(json.decodeFromString<VakitState>(raw))
+            val element = sanitizeLegacyPrayerKeys(json.parseToJsonElement(raw))
+            normalize(json.decodeFromJsonElement<VakitState>(element))
         }.getOrElse {
             VakitState()
         }
+    }
+
+    /**
+     * Drops removed legacy prayer keys (such as VITIR from <= v1.4.1) from persisted JSON
+     * before enum deserialization so existing 5-vakit daily logs and qaza counts upgrade
+     * cleanly with zero data loss.
+     */
+    private fun sanitizeLegacyPrayerKeys(element: JsonElement): JsonElement {
+        val root = element as? JsonObject ?: return element
+        var modified = false
+        val updatedRoot = LinkedHashMap<String, JsonElement>(root.size)
+
+        for ((key, value) in root) {
+            when {
+                key == "qazaPool" && value is JsonObject -> {
+                    val filtered = value.filterKeys { it in validPrayerKeys }
+                    if (filtered.size != value.size) modified = true
+                    updatedRoot[key] = JsonObject(filtered)
+                }
+
+                key == "dailyLogs" && value is JsonObject -> {
+                    val filteredDays = LinkedHashMap<String, JsonElement>(value.size)
+                    for ((dateKey, dayValue) in value) {
+                        if (dayValue is JsonObject) {
+                            val filteredDay = dayValue.filterKeys { it in validPrayerKeys }
+                            if (filteredDay.size != dayValue.size) modified = true
+                            if (filteredDay.isNotEmpty()) {
+                                filteredDays[dateKey] = JsonObject(filteredDay)
+                            } else if (dayValue.isNotEmpty()) {
+                                modified = true
+                            }
+                        } else {
+                            filteredDays[dateKey] = dayValue
+                        }
+                    }
+                    updatedRoot[key] = JsonObject(filteredDays)
+                }
+
+                else -> updatedRoot[key] = value
+            }
+        }
+
+        return if (modified) JsonObject(updatedRoot) else element
     }
 
     fun encode(state: VakitState): String {

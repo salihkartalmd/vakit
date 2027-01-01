@@ -19,7 +19,7 @@ class VakitReducerTest {
 
         assertEquals(PrayerStatus.PRAYED, updated.statusFor("2026-12-22", PrayerType.SABAH))
         assertEquals(0, updated.qazaCountFor(PrayerType.SABAH))
-        assertEquals(5, updated.pendingPrayersFor("2026-12-22").size)
+        assertEquals(4, updated.pendingPrayersFor("2026-12-22").size)
     }
 
     @Test
@@ -50,19 +50,19 @@ class VakitReducerTest {
         val missed = VakitReducer.setPrayerStatus(
             state = VakitState(),
             dateIso = "2026-12-22",
-            prayer = PrayerType.VITIR,
+            prayer = PrayerType.YATSI,
             newStatus = PrayerStatus.MISSED,
         )
-        assertEquals(1, missed.qazaCountFor(PrayerType.VITIR))
+        assertEquals(1, missed.qazaCountFor(PrayerType.YATSI))
 
         val corrected = VakitReducer.setPrayerStatus(
             state = missed,
             dateIso = "2026-12-22",
-            prayer = PrayerType.VITIR,
+            prayer = PrayerType.YATSI,
             newStatus = PrayerStatus.PRAYED,
         )
-        assertEquals(PrayerStatus.PRAYED, corrected.statusFor("2026-12-22", PrayerType.VITIR))
-        assertEquals(0, corrected.qazaCountFor(PrayerType.VITIR))
+        assertEquals(PrayerStatus.PRAYED, corrected.statusFor("2026-12-22", PrayerType.YATSI))
+        assertEquals(0, corrected.qazaCountFor(PrayerType.YATSI))
     }
 
     @Test
@@ -74,16 +74,15 @@ class VakitReducerTest {
                 PrayerType.IKINDI to 2,
                 PrayerType.AKSAM to 1,
                 PrayerType.YATSI to 4,
-                PrayerType.VITIR to 4,
             ),
         )
 
         val (afterDay, decremented) = VakitReducer.completeFullDayQaza(start, "2026-12-22")
-        assertEquals(5, decremented.values.sum())
+        assertEquals(4, decremented.values.sum())
         assertEquals(2, afterDay.qazaCountFor(PrayerType.SABAH))
         assertEquals(0, afterDay.qazaCountFor(PrayerType.OGLE))
-        assertEquals(5, afterDay.completedQazaOn("2026-12-22"))
-        assertEquals(5, afterDay.totalQazaCompletedAllTime)
+        assertEquals(4, afterDay.completedQazaOn("2026-12-22"))
+        assertEquals(4, afterDay.totalQazaCompletedAllTime)
 
         val restored = VakitReducer.undoQazaCompletion(afterDay, decremented, "2026-12-22")
         assertEquals(start.qazaPool, restored.qazaPool)
@@ -102,7 +101,7 @@ class VakitReducerTest {
             selectedPrayers = PrayerType.ordered.toSet(),
         )
         assertEquals(75, preview.effectiveMissedDays)
-        assertEquals(450, preview.totalPrayersToAdd)
+        assertEquals(375, preview.totalPrayersToAdd)
 
         val rangeDays = QazaCalculator.daysBetween(
             LocalDate.of(2026, 1, 1),

@@ -7,9 +7,9 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%2012%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Liquid%20Glass-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![Version](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v1.4.0-147A58?style=flat-square)](https://github.com/salihkartalmd/vakit/releases)
+[![Version](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v1.4.2-147A58?style=flat-square)](https://github.com/salihkartalmd/vakit/releases)
 
-*Altı vakit için yaşayan gökyüzü kartları, dokunmaya duyarlı 3B kaydırma fiziği, haftalık/aylık/yıllık özetler, otomatik senkronize kaza havuzu ve tamamen çevrimdışı, reklamsız bir deneyim.*
+*Beş farz vakit için yaşayan gökyüzü kartları, dokunmaya duyarlı 3B kaydırma fiziği, haftalık/aylık/yıllık özetler, otomatik senkronize kaza havuzu ve tamamen çevrimdışı, reklamsız bir deneyim.*
 
 </div>
 
@@ -34,13 +34,13 @@
 ## Öne Çıkan Özellikler
 
 ### Yaşayan Gökyüzü Kartları & Akıcı Kaydırma Fiziği
-- **6 Vakit Tam Kapsam:** Sabah, Öğle, İkindi, Akşam, Yatsı ve Vitir — açık modda canlı pastel illüstrasyonlar, koyu modda gece parıltılı ayrı animasyonlu Canvas gökyüzü sahneleriyle.
+- **5 Vakit Farz Kapsam:** Sabah, Öğle, İkindi, Akşam ve Yatsı — açık modda canlı pastel illüstrasyonlar, koyu modda gece parıltılı ayrı animasyonlu Canvas gökyüzü sahneleriyle.
 - **Doğal 3B Dokunma Fiziği:** Tutma noktasına göre eğilen kart perspektifi, hıza duyarlı fırlatma (fling) eşiği ve yumuşak geri dönüş yayları.
 - **Tek Hareketle İşaretleme:** Sağa kaydırarak **Kılındı**, sola kaydırarak **Kaza** olarak işaretle; üst araç çubuğundaki cam **Geri Al** butonuyla anında geri dön veya geçmiş günlere geçip istediğin vakti düzenle.
 
 ### Haftalık, Aylık ve Yıllık Özet
-- **3 Dönem Görünümü & Hızlı Geçiş:** **Haftalık** 7×6 yığılı sütun grafiği, **Aylık** 7 sütunlu ısı haritası takvimi ve **Yıllık** 12 aylık performans çubukları. Yıllık görünümde bir aya dokunarak o aya, haftalık/aylık görünümde bir güne dokunarak doğrudan Bugün ekranında o güne atla.
-- **Vakit Bazlı Performans & Seriler:** Seçili dönem için dairesel kılınma oranı halkası, 6 vaktin ayrı ayrı kılınma oranları, kesintisiz 6/6 **Güncel Seri** ve **En Uzun Seri** takibi.
+- **3 Dönem Görünümü & Hızlı Geçiş:** **Haftalık** 7×5 yığılı sütun grafiği, **Aylık** 7 sütunlu ısı haritası takvimi ve **Yıllık** 12 aylık performans çubukları. Yıllık görünümde bir aya dokunarak o aya, haftalık/aylık görünümde bir güne dokunarak doğrudan Bugün ekranında o güne atla.
+- **Vakit Bazlı Performans & Seriler:** Seçili dönem için dairesel kılınma oranı halkası, 5 vaktin ayrı ayrı kılınma oranları, kesintisiz 5/5 **Güncel Seri** ve **En Uzun Seri** takibi.
 
 ### Atomik Kaza Havuzu & Geçmiş Kaza Hesaplayıcı
 - **Otomatik Senkronizasyon:** Günlük akışta kaza olarak işaretlenen vakitler anında Kaza Havuzu'na yansır; geri alındığında veya güncellendiğinde havuz tek bir atomik durum indirgeyicisi (`VakitReducer`) üzerinden tutarlı kalır.
@@ -103,7 +103,7 @@ app/src/main/kotlin/com/salihkartal/vakit/
 ├── MainActivity.kt               # Edge-to-edge kabuk, retained tab host & cam navigasyon
 ├── data/
 │   ├── VakitModels.kt            # PrayerType, VakitState, QazaCalculator & VakitReducer
-│   ├── VakitAnalytics.kt         # Haftalık/aylık/yıllık dönem özetleri ve 6/6 seri hesabı
+│   ├── VakitAnalytics.kt         # Haftalık/aylık/yıllık dönem özetleri ve 5/5 seri hesabı
 │   └── VakitRepository.kt        # DataStore Preferences JSON kalıcılığı
 ├── notification/
 │   ├── ReminderScheduler.kt      # Günlük alarm planlama ve bildirim kanalı

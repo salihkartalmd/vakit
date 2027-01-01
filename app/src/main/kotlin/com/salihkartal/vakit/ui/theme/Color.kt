@@ -296,48 +296,5 @@ fun PrayerType.palette(darkTheme: Boolean): PrayerPalette {
                 bottomVeil = Color(0xFF060B1B),
             )
         }
-
-        // VITIR:
-        // Light -> Enchanted wisteria-lavender dusk with swaying glowing pastel lanterns
-        // Dark  -> Velvet obsidian-violet sanctuary with warm glowing Ottoman kandil lanterns & golden embers
-        PrayerType.VITIR -> if (!darkTheme) {
-            PrayerPalette(
-                gradientStart = Color(0xFF4F3B8A),
-                gradientMid = Color(0xFF7C5DB5),
-                gradientEnd = Color(0xFFC295D8),
-                accent = Color(0xFF714EA8),
-                subtleGlow = Color(0xFFFFEBB8),
-                ambientBackdrop = Color(0xFFB38CD4),
-                inkPrimary = Color(0xFFFFFCF7),
-                inkSecondary = Color(0xFFF3E6FF),
-                sceneryFar = Color(0xFF5C4291),
-                sceneryMid = Color(0xFF422C70),
-                sceneryNear = Color(0xFF2E1E52),
-                celestialCore = Color(0xFFFFF5CE),
-                celestialHalo = Color(0xFFFFD480),
-                pillContainer = Color(0xFF2D1D50),
-                pillContent = Color(0xFFFFF8EE),
-                bottomVeil = Color(0xFF2A1B4C),
-            )
-        } else {
-            PrayerPalette(
-                gradientStart = Color(0xFF0A0618),
-                gradientMid = Color(0xFF20123D),
-                gradientEnd = Color(0xFF3E1F59),
-                accent = Color(0xFFC39EFF),
-                subtleGlow = Color(0xFFFFDF9B),
-                ambientBackdrop = Color(0xFF331B52),
-                inkPrimary = Color(0xFFFFF8EE),
-                inkSecondary = Color(0xFFE0D0F2),
-                sceneryFar = Color(0xFF1B1034),
-                sceneryMid = Color(0xFF130B26),
-                sceneryNear = Color(0xFF0B0617),
-                celestialCore = Color(0xFFFFF0C2),
-                celestialHalo = Color(0xFFFFBE5C),
-                pillContainer = Color(0xFF1D1138),
-                pillContent = Color(0xFFFFF6E8),
-                bottomVeil = Color(0xFF0D071B),
-            )
-        }
     }
 }

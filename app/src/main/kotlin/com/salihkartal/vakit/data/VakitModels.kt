@@ -18,8 +18,7 @@ enum class PrayerType(
     OGLE("Öğle", "Öğle", "4 rekât farz", "Gün Ortası", 1),
     IKINDI("İkindi", "İkindi", "4 rekât farz", "İkindi Güneşi", 2),
     AKSAM("Akşam", "Akşam", "3 rekât farz", "Gün Batımı", 3),
-    YATSI("Yatsı", "Yatsı", "4 rekât farz", "Gece", 4),
-    VITIR("Vitir", "Vitir", "3 rekât vacip", "Gece Huzuru", 5);
+    YATSI("Yatsı", "Yatsı", "4 rekât farz", "Gece", 4);
 
     companion object {
         val ordered: List<PrayerType> = entries.sortedBy { it.orderIndex }

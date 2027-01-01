@@ -17,19 +17,18 @@ class VakitAnalyticsTest {
         val today = LocalDate.of(2027, 1, 1)
         val state = VakitState(
             dailyLogs = mapOf(
-                "2026-12-28" to fullDay(PrayerStatus.PRAYED), // Mon: 6/6
+                "2026-12-28" to fullDay(PrayerStatus.PRAYED), // Mon: 5/5
                 "2026-12-29" to mapOf(
                     PrayerType.SABAH to PrayerStatus.MISSED,
                     PrayerType.OGLE to PrayerStatus.PRAYED,
                     PrayerType.IKINDI to PrayerStatus.PRAYED,
                     PrayerType.AKSAM to PrayerStatus.PRAYED,
                     PrayerType.YATSI to PrayerStatus.PRAYED,
-                    PrayerType.VITIR to PrayerStatus.PRAYED,
-                ), // Tue: 5 prayed, 1 missed
+                ), // Tue: 4 prayed, 1 missed
                 "2027-01-01" to mapOf(
                     PrayerType.SABAH to PrayerStatus.PRAYED,
                     PrayerType.OGLE to PrayerStatus.PRAYED,
-                ), // Fri: 2 prayed, 4 pending
+                ), // Fri: 2 prayed, 3 pending
             ),
         )
 
@@ -42,9 +41,9 @@ class VakitAnalyticsTest {
         assertEquals(5, summary.elapsedDaysInPeriod) // Mon..Fri
         assertEquals(3, summary.loggedDays)
         assertEquals(1, summary.perfectDays)
-        assertEquals(13, summary.prayedCount)
+        assertEquals(11, summary.prayedCount)
         assertEquals(1, summary.missedCount)
-        assertEquals(13f / 14f, summary.completionRate, 0.001f)
+        assertEquals(11f / 12f, summary.completionRate, 0.001f)
 
         // Sat & Sun are future
         assertTrue(summary.daySnapshots[5].isFuture)
@@ -76,18 +75,18 @@ class VakitAnalyticsTest {
         assertFalse(feb.isCurrentPeriod)
         assertTrue(feb.canNavigateForward)
         assertEquals(1, feb.perfectDays)
-        assertEquals(6, feb.prayedCount)
+        assertEquals(5, feb.prayedCount)
         assertEquals(0, feb.missedCount)
 
         // Yearly 2027 -> 12 buckets, April..December are future
         val year = VakitAnalytics.computePeriodSummary(state, SummaryPeriod.YEARLY, today, today)
         assertEquals(12, year.monthBuckets.size)
-        assertEquals(18, year.prayedCount)
-        assertEquals(6, year.missedCount)
+        assertEquals(15, year.prayedCount)
+        assertEquals(5, year.missedCount)
         assertEquals(3, year.perfectDays)
         assertEquals(4, year.loggedDays)
-        assertEquals(6, year.monthBuckets[0].prayedCount)
-        assertEquals(6, year.monthBuckets[0].missedCount)
+        assertEquals(5, year.monthBuckets[0].prayedCount)
+        assertEquals(5, year.monthBuckets[0].missedCount)
         assertFalse(year.monthBuckets[2].isFuture) // March
         assertTrue(year.monthBuckets[3].isFuture)  // April
 
