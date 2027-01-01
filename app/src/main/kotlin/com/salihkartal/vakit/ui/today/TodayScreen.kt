@@ -37,10 +37,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
@@ -53,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -183,7 +186,7 @@ fun TodayScreen(
     onNextDay: () -> Unit,
     onJumpToToday: () -> Unit,
     onOpenQazaTab: () -> Unit,
-    isTabActive: Boolean = true,
+    isTabActiveState: State<Boolean> = remember { mutableStateOf(true) },
     contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
 ) {
@@ -235,24 +238,34 @@ fun TodayScreen(
     )
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Full-bleed subtle ambient gradient over iOS groupedBackground
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            if (size.width <= 0f || size.height <= 0f || animatedBackdrop == Color.Transparent) return@Canvas
-            val radius = maxOf(size.width, size.height) * 0.85f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        animatedBackdrop.copy(alpha = if (isDark) 0.24f else 0.18f),
-                        animatedBackdrop.copy(alpha = if (isDark) 0.08f else 0.05f),
-                        Color.Transparent,
-                    ),
-                    center = Offset(size.width * 0.5f, size.height * 0.22f),
-                    radius = radius,
-                ),
-                radius = radius,
-                center = Offset(size.width * 0.5f, size.height * 0.22f),
-            )
-        }
+        // Full-bleed subtle ambient gradient over iOS groupedBackground (cached Brush)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawWithCache {
+                    val color = animatedBackdrop
+                    val radius = maxOf(size.width, size.height) * 0.85f
+                    val center = Offset(size.width * 0.5f, size.height * 0.22f)
+                    val brush = if (size.width > 0f && size.height > 0f && color != Color.Transparent) {
+                        Brush.radialGradient(
+                            colors = listOf(
+                                color.copy(alpha = if (isDark) 0.24f else 0.18f),
+                                color.copy(alpha = if (isDark) 0.08f else 0.05f),
+                                Color.Transparent,
+                            ),
+                            center = center,
+                            radius = radius,
+                        )
+                    } else {
+                        null
+                    }
+                    onDrawBehind {
+                        if (brush != null) {
+                            drawCircle(brush = brush, radius = radius, center = center)
+                        }
+                    }
+                },
+        )
 
         if (layout.isLandscape) {
             TodayIosLandscapeShell(
@@ -260,7 +273,7 @@ fun TodayScreen(
                 contentState = contentState,
                 deckSnapshot = deckSnapshot,
                 completedSnapshot = completedSnapshot,
-                isTabActive = isTabActive,
+                isTabActiveState = isTabActiveState,
                 startInset = startInset,
                 endInset = endInset,
                 topInset = topInset,
@@ -281,7 +294,7 @@ fun TodayScreen(
                 contentState = contentState,
                 deckSnapshot = deckSnapshot,
                 completedSnapshot = completedSnapshot,
-                isTabActive = isTabActive,
+                isTabActiveState = isTabActiveState,
                 startInset = startInset,
                 endInset = endInset,
                 topInset = topInset,
@@ -364,7 +377,7 @@ private fun TodayIosPortraitShell(
     contentState: TodayContentState,
     deckSnapshot: TodayContentState.Deck?,
     completedSnapshot: TodayContentState.Completed?,
-    isTabActive: Boolean,
+    isTabActiveState: State<Boolean>,
     startInset: Dp,
     endInset: Dp,
     topInset: Dp,
@@ -444,7 +457,7 @@ private fun TodayIosPortraitShell(
                             prayedColor = prayedColor,
                             missedColor = missedColor,
                             isLandscape = false,
-                            animateCards = isTabActive,
+                            isTabActiveState = isTabActiveState,
                             bottomClearance = bottomInset,
                             onSwipePrayer = onSwipePrayer,
                             modifier = Modifier.fillMaxSize(),
@@ -477,7 +490,7 @@ private fun TodayIosLandscapeShell(
     contentState: TodayContentState,
     deckSnapshot: TodayContentState.Deck?,
     completedSnapshot: TodayContentState.Completed?,
-    isTabActive: Boolean,
+    isTabActiveState: State<Boolean>,
     startInset: Dp,
     endInset: Dp,
     topInset: Dp,
@@ -546,7 +559,7 @@ private fun TodayIosLandscapeShell(
                             prayedColor = prayedColor,
                             missedColor = missedColor,
                             isLandscape = true,
-                            animateCards = isTabActive,
+                            isTabActiveState = isTabActiveState,
                             bottomClearance = bottomInset,
                             onSwipePrayer = onSwipePrayer,
                             modifier = Modifier.fillMaxSize(),
@@ -744,7 +757,7 @@ private fun TodayIosDeckPane(
     prayedColor: Color,
     missedColor: Color,
     isLandscape: Boolean,
-    animateCards: Boolean,
+    isTabActiveState: State<Boolean>,
     bottomClearance: Dp,
     onSwipePrayer: (String, PrayerType, Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -783,15 +796,19 @@ private fun TodayIosDeckPane(
     val cardWidthPx = cardSizePx.width.toFloat().coerceAtLeast(with(density) { 280.dp.toPx() })
     val cardHeightPx = cardSizePx.height.toFloat().coerceAtLeast(with(density) { 340.dp.toPx() })
 
+    val cardShape = remember { ContinuousRoundedRectangle(32.dp) }
+
     // Compute drag transform lazily inside graphicsLayer / Canvas lambdas (zero drag recompositions!)
-    val readTransform = {
-        computeCardDragTransform(
-            offsetX = offsetX.value,
-            offsetY = offsetY.value,
-            grabAnchorY = grabAnchorY,
-            cardWidthPx = cardWidthPx,
-            swipeThresholdPx = swipeThresholdPx,
-        )
+    val readTransform = remember(topCardKey, cardWidthPx, swipeThresholdPx) {
+        {
+            computeCardDragTransform(
+                offsetX = offsetX.value,
+                offsetY = offsetY.value,
+                grabAnchorY = grabAnchorY,
+                cardWidthPx = cardWidthPx,
+                swipeThresholdPx = swipeThresholdPx,
+            )
+        }
     }
 
     fun triggerCommit(prayed: Boolean, velocityX: Float = 0f, velocityY: Float = 0f) {
@@ -848,7 +865,6 @@ private fun TodayIosDeckPane(
 
                 key(cardKey) {
                     val totalIndex = PrayerType.ordered.indexOf(prayer) + 1
-                    val cardShape = ContinuousRoundedRectangle(32.dp)
 
                     val interactiveModifier = if (isTop) {
                         Modifier
@@ -990,9 +1006,10 @@ private fun TodayIosDeckPane(
                         prayer = prayer,
                         orderNumber = totalIndex,
                         totalPrayers = PrayerType.ordered.size,
+                        depth = depth,
                         isDark = isDark,
                         isLandscape = isLandscape,
-                        isTopCard = isTop && animateCards,
+                        isTabActiveState = isTabActiveState,
                         transformProvider = if (isTop) readTransform else null,
                         prayedColor = prayedColor,
                         missedColor = missedColor,
@@ -1165,9 +1182,10 @@ private fun IosPrayerDeckCard(
     prayer: PrayerType,
     orderNumber: Int,
     totalPrayers: Int,
+    depth: Int,
     isDark: Boolean,
     isLandscape: Boolean,
-    isTopCard: Boolean,
+    isTabActiveState: State<Boolean>,
     transformProvider: (() -> CardDragTransform)?,
     prayedColor: Color,
     missedColor: Color,
@@ -1176,6 +1194,7 @@ private fun IosPrayerDeckCard(
 ) {
     val textStyles = GlasmioTheme.textStyles
     val palette = remember(prayer, isDark) { prayer.palette(isDark) }
+    val isTopCard = depth == 0
     val rimBrush = remember(isDark) {
         Brush.verticalGradient(
             colors = listOf(
@@ -1186,15 +1205,24 @@ private fun IosPrayerDeckCard(
         )
     }
 
+    // Only the front card casts a shadow, using analytic RRect fast-path while keeping
+    // the exact ContinuousRoundedRectangle squircle for card clip & border.
+    val shadowShape = remember { RoundedCornerShape(32.dp) }
+    val shadowModifier = if (isTopCard) {
+        Modifier.shadow(
+            elevation = if (isDark) 20.dp else 14.dp,
+            shape = shadowShape,
+            clip = false,
+            ambientColor = if (isDark) Color.Black.copy(alpha = 0.56f) else palette.accent.copy(alpha = 0.22f),
+            spotColor = if (isDark) Color.Black.copy(alpha = 0.68f) else palette.accent.copy(alpha = 0.28f),
+        )
+    } else {
+        Modifier
+    }
+
     Box(
         modifier = modifier
-            .shadow(
-                elevation = if (isDark) 20.dp else 14.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = if (isDark) Color.Black.copy(alpha = 0.56f) else palette.accent.copy(alpha = 0.22f),
-                spotColor = if (isDark) Color.Black.copy(alpha = 0.68f) else palette.accent.copy(alpha = 0.28f),
-            )
+            .then(shadowModifier)
             .clip(shape)
             .border(
                 width = 0.65.dp,
@@ -1202,16 +1230,36 @@ private fun IosPrayerDeckCard(
                 shape = shape,
             ),
     ) {
-        // Brand-new distinct Light/Dark animation-style vector artwork (only top card animates)
-        PrayerCelestialCanvas(
-            prayer = prayer,
-            dragXProvider = { transformProvider?.invoke()?.normalizedDragX ?: 0f },
-            dragYProvider = { transformProvider?.invoke()?.normalizedDragY ?: 0f },
-            isDark = isDark,
-            isLandscapeCard = isLandscape,
-            animate = isTopCard,
-            modifier = Modifier.fillMaxSize(),
-        )
+        // Front card (depth 0) runs animated sky; next card (depth 1) renders static artwork so
+        // it reveals seamlessly during drag; far back card (depth 2) only peeks ~10dp at the rim
+        // so a lightweight sky gradient avoids a 3rd full multi-layer Canvas rasterization.
+        if (depth <= 1) {
+            PrayerCelestialCanvas(
+                prayer = prayer,
+                dragXProvider = { transformProvider?.invoke()?.normalizedDragX ?: 0f },
+                dragYProvider = { transformProvider?.invoke()?.normalizedDragY ?: 0f },
+                isDark = isDark,
+                isLandscapeCard = isLandscape,
+                animate = isTopCard,
+                isTabActiveState = if (isTopCard) isTabActiveState else null,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithCache {
+                        val skyBrush = Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.0f to palette.gradientStart,
+                                0.50f to palette.gradientMid,
+                                1.0f to palette.gradientEnd,
+                            ),
+                        )
+                        onDrawBehind { drawRect(brush = skyBrush) }
+                    },
+            )
+        }
 
         // Subtle directional feedback wash during drag — drawn in draw phase (zero recomposition)
         if (transformProvider != null) {

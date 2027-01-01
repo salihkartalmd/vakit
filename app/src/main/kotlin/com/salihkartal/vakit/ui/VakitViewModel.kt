@@ -1,6 +1,7 @@
 package com.salihkartal.vakit.ui
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.salihkartal.vakit.data.PrayerStatus
@@ -40,6 +41,7 @@ sealed interface UndoRecord {
     ) : UndoRecord
 }
 
+@Immutable
 data class VakitUiState(
     val state: VakitState = VakitState(),
     val selectedDate: LocalDate = LocalDate.now(),

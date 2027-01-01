@@ -1,19 +1,25 @@
 package com.salihkartal.vakit.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.PathOperation
@@ -23,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.salihkartal.vakit.data.PrayerType
@@ -30,6 +37,8 @@ import com.salihkartal.vakit.ui.theme.LocalIsDarkTheme
 import com.salihkartal.vakit.ui.theme.PrayerPalette
 import com.salihkartal.vakit.ui.theme.palette
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -74,108 +83,140 @@ fun PrayerCelestialCanvas(
     isDark: Boolean,
     isLandscapeCard: Boolean,
     animate: Boolean = true,
+    isTabActiveState: State<Boolean>? = null,
     modifier: Modifier = Modifier,
 ) {
     val palette = remember(prayer, isDark) { prayer.palette(isDark) }
     val paths = remember { ScenePaths() }
 
     // Persistent phase so pausing/resuming never snaps artwork or structurally recomposes.
-    // Waiting 420ms after becoming active keeps pageBackdrop 100% static while the Liquid Glass
-    // navigation lens finishes its ~350ms leap into Bugün (eliminating per-frame backdrop blur rebuilds).
+    // Waiting 550ms after becoming active keeps pageBackdrop 100% static until even the longest
+    // Liquid Glass navigation lens leap (Settings -> Today) fully settles.
+    // While paused (including the 550ms lens leap and peeking static cards), CompositingStrategy.Offscreen
+    // caches the vector scene in a GPU texture so every lens frame is a cheap 2D blit.
     val cycleState = remember(prayer) { mutableFloatStateOf(0.18f) }
-    LaunchedEffect(animate, prayer) {
-        if (!animate) return@LaunchedEffect
-        delay(420L)
-        var lastFrameNanos = 0L
-        val cycleDurationNanos = 18_000_000_000f
-        while (true) {
-            withFrameNanos { frameNanos ->
-                if (lastFrameNanos != 0L) {
-                    val deltaNanos = (frameNanos - lastFrameNanos).coerceIn(0L, 64_000_000L)
-                    var next = cycleState.floatValue + deltaNanos / cycleDurationNanos
-                    if (next >= 1f) next -= 1f
-                    cycleState.floatValue = next
-                }
-                lastFrameNanos = frameNanos
-            }
+    val isRunningState = remember(prayer) { mutableStateOf(false) }
+    LaunchedEffect(animate, isTabActiveState, prayer) {
+        if (!animate) {
+            isRunningState.value = false
+            return@LaunchedEffect
         }
+        snapshotFlow { isTabActiveState?.value ?: true }
+            .distinctUntilChanged()
+            .collectLatest { tabActive ->
+                if (!tabActive) {
+                    isRunningState.value = false
+                    return@collectLatest
+                }
+                isRunningState.value = false
+                delay(550L)
+                isRunningState.value = true
+                var lastFrameNanos = 0L
+                val cycleDurationNanos = 18_000_000_000f
+                try {
+                    while (true) {
+                        withFrameNanos { frameNanos ->
+                            if (lastFrameNanos != 0L) {
+                                val deltaNanos = (frameNanos - lastFrameNanos).coerceIn(0L, 64_000_000L)
+                                var next = cycleState.floatValue + deltaNanos / cycleDurationNanos
+                                if (next >= 1f) next -= 1f
+                                cycleState.floatValue = next
+                            }
+                            lastFrameNanos = frameNanos
+                        }
+                    }
+                } finally {
+                    isRunningState.value = false
+                }
+            }
     }
 
-    Canvas(modifier = modifier) {
-        if (size.width <= 0f || size.height <= 0f) return@Canvas
-
-        val t = cycleState.floatValue
-        val rawDx = dragXProvider()
-        val rawDy = dragYProvider()
-        val dx = if (rawDx.isFinite()) rawDx.coerceIn(-1f, 1f) else 0f
-        val dy = if (rawDy.isFinite()) rawDy.coerceIn(-1f, 1f) else 0f
-
-        // 1. Sky atmospheric gradient
-        drawRect(
-            brush = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0.0f to palette.gradientStart,
-                    0.50f to palette.gradientMid,
-                    1.0f to palette.gradientEnd,
-                ),
-            ),
-        )
-
-        // 2. Distinct Light Mode vs Dark Mode animated scene per prayer
-        if (!isDark) {
-            when (prayer) {
-                PrayerType.SABAH -> drawLightSabahAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-                PrayerType.OGLE -> drawLightOgleAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-                PrayerType.IKINDI -> drawLightIkindiAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-                PrayerType.AKSAM -> drawLightAksamAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-                PrayerType.YATSI -> drawLightYatsiAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-                PrayerType.VITIR -> drawLightVitirAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                compositingStrategy = if (isRunningState.value) {
+                    CompositingStrategy.Auto
+                } else {
+                    CompositingStrategy.Offscreen
+                }
             }
-        } else {
-            when (prayer) {
-                PrayerType.SABAH -> drawDarkSabahAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-                PrayerType.OGLE -> drawDarkOgleAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-                PrayerType.IKINDI -> drawDarkIkindiAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-                PrayerType.AKSAM -> drawDarkAksamAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-                PrayerType.YATSI -> drawDarkYatsiAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-                PrayerType.VITIR -> drawDarkVitirAnimation(palette, paths, dx, dy, t, isLandscapeCard)
-            }
-        }
-
-        // 3. Seamless soft progressive bottom legibility cushion (no hard cut or box)
-        val veilStart = if (isLandscapeCard) 0.44f else 0.50f
-        drawRect(
-            brush = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0.0f to Color.Transparent,
-                    veilStart to Color.Transparent,
-                    veilStart + 0.16f to palette.bottomVeil.copy(alpha = if (isDark) 0.28f else 0.22f),
-                    veilStart + 0.34f to palette.bottomVeil.copy(alpha = if (isDark) 0.62f else 0.56f),
-                    1.0f to palette.bottomVeil.copy(alpha = if (isDark) 0.84f else 0.80f),
-                ),
-            ),
-        )
-
-        // 4. Tactile glass-card diagonal light sheen responsive to horizontal drag
-        if (abs(dx) > 0.005f) {
-            val sheenCenterX = size.width * (0.50f + dx * 0.40f)
-            val sheenSpan = size.width * 0.52f
-            val sheenAlpha = (0.04f + abs(dx) * 0.08f).coerceAtMost(0.14f)
-            drawRect(
-                brush = Brush.linearGradient(
+            .drawWithCache {
+                val skyBrush = Brush.verticalGradient(
+                    colorStops = arrayOf(
+                        0.0f to palette.gradientStart,
+                        0.50f to palette.gradientMid,
+                        1.0f to palette.gradientEnd,
+                    ),
+                )
+                val veilStart = if (isLandscapeCard) 0.44f else 0.50f
+                val veilBrush = Brush.verticalGradient(
                     colorStops = arrayOf(
                         0.0f to Color.Transparent,
-                        0.36f to WarmIvory.copy(alpha = sheenAlpha * 0.45f),
-                        0.50f to WarmIvory.copy(alpha = sheenAlpha),
-                        0.64f to WarmIvory.copy(alpha = sheenAlpha * 0.45f),
-                        1.0f to Color.Transparent,
+                        veilStart to Color.Transparent,
+                        veilStart + 0.16f to palette.bottomVeil.copy(alpha = if (isDark) 0.28f else 0.22f),
+                        veilStart + 0.34f to palette.bottomVeil.copy(alpha = if (isDark) 0.62f else 0.56f),
+                        1.0f to palette.bottomVeil.copy(alpha = if (isDark) 0.84f else 0.80f),
                     ),
-                    start = Offset(sheenCenterX - sheenSpan, 0f),
-                    end = Offset(sheenCenterX + sheenSpan * 0.68f, size.height),
-                ),
-            )
-        }
-    }
+                )
+
+                onDrawBehind {
+                    if (size.width <= 0f || size.height <= 0f) return@onDrawBehind
+
+                    val t = cycleState.floatValue
+                    val rawDx = dragXProvider()
+                    val rawDy = dragYProvider()
+                    val dx = if (rawDx.isFinite()) rawDx.coerceIn(-1f, 1f) else 0f
+                    val dy = if (rawDy.isFinite()) rawDy.coerceIn(-1f, 1f) else 0f
+
+                    // 1. Sky atmospheric gradient
+                    drawRect(brush = skyBrush)
+
+                    // 2. Distinct Light Mode vs Dark Mode animated scene per prayer
+                    if (!isDark) {
+                        when (prayer) {
+                            PrayerType.SABAH -> drawLightSabahAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+                            PrayerType.OGLE -> drawLightOgleAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+                            PrayerType.IKINDI -> drawLightIkindiAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+                            PrayerType.AKSAM -> drawLightAksamAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+                            PrayerType.YATSI -> drawLightYatsiAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+                            PrayerType.VITIR -> drawLightVitirAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+                        }
+                    } else {
+                        when (prayer) {
+                            PrayerType.SABAH -> drawDarkSabahAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+                            PrayerType.OGLE -> drawDarkOgleAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+                            PrayerType.IKINDI -> drawDarkIkindiAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+                            PrayerType.AKSAM -> drawDarkAksamAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+                            PrayerType.YATSI -> drawDarkYatsiAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+                            PrayerType.VITIR -> drawDarkVitirAnimation(palette, paths, dx, dy, t, isLandscapeCard)
+                        }
+                    }
+
+                    // 3. Seamless soft progressive bottom legibility cushion
+                    drawRect(brush = veilBrush)
+
+                    // 4. Tactile glass-card diagonal light sheen responsive to horizontal drag
+                    if (abs(dx) > 0.005f) {
+                        val sheenCenterX = size.width * (0.50f + dx * 0.40f)
+                        val sheenSpan = size.width * 0.52f
+                        val sheenAlpha = (0.04f + abs(dx) * 0.08f).coerceAtMost(0.14f)
+                        drawRect(
+                            brush = Brush.linearGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Transparent,
+                                    0.36f to WarmIvory.copy(alpha = sheenAlpha * 0.45f),
+                                    0.50f to WarmIvory.copy(alpha = sheenAlpha),
+                                    0.64f to WarmIvory.copy(alpha = sheenAlpha * 0.45f),
+                                    1.0f to Color.Transparent,
+                                ),
+                                start = Offset(sheenCenterX - sheenSpan, 0f),
+                                end = Offset(sheenCenterX + sheenSpan * 0.68f, size.height),
+                            ),
+                        )
+                    }
+                }
+            },
+    )
 }
 
 // ============================================================================================
