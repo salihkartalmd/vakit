@@ -7,9 +7,9 @@
 [![Platform](https://img.shields.io/badge/Platform-Android%2012%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Liquid%20Glass-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
-[![Version](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v1.2.0-147A58?style=flat-square)](https://github.com/salihkartalmd/vakit/releases)
+[![Version](https://img.shields.io/badge/S%C3%BCr%C3%BCm-v1.4.0-147A58?style=flat-square)](https://github.com/salihkartalmd/vakit/releases)
 
-*Altı vakit için yaşayan gökyüzü kartları, dokunmaya duyarlı 3B kaydırma fiziği, otomatik senkronize kaza havuzu ve tamamen çevrimdışı, reklamsız bir deneyim.*
+*Altı vakit için yaşayan gökyüzü kartları, dokunmaya duyarlı 3B kaydırma fiziği, haftalık/aylık/yıllık özetler, otomatik senkronize kaza havuzu ve tamamen çevrimdışı, reklamsız bir deneyim.*
 
 </div>
 
@@ -19,13 +19,13 @@
 
 <div align="center">
 
-| Bugün · Açık | Bugün · Koyu | Kaza Havuzu · Açık | Kaza Havuzu · Koyu |
+| Bugün · Açık | Bugün · Koyu | Özet · Açık | Özet · Koyu |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/today-light.png" width="200" alt="Bugün ekranı (Açık tema)"/> | <img src="docs/screenshots/today-dark.png" width="200" alt="Bugün ekranı (Koyu tema)"/> | <img src="docs/screenshots/qaza-light.png" width="200" alt="Kaza Havuzu (Açık tema)"/> | <img src="docs/screenshots/qaza-dark.png" width="200" alt="Kaza Havuzu (Koyu tema)"/> |
+| <img src="docs/screenshots/today-light.png" width="190" alt="Bugün ekranı (Açık tema)"/> | <img src="docs/screenshots/today-dark.png" width="190" alt="Bugün ekranı (Koyu tema)"/> | <img src="docs/screenshots/summary-light.png" width="190" alt="Özet ekranı (Açık tema)"/> | <img src="docs/screenshots/summary-dark.png" width="190" alt="Özet ekranı (Koyu tema)"/> |
 
-| Geçmiş Kaza Hesaplayıcı | Ayarlar · Açık | Ayarlar · Koyu |
-| :---: | :---: | :---: |
-| <img src="docs/screenshots/calculator-sheet.png" width="210" alt="Geçmiş Kaza Hesaplayıcı"/> | <img src="docs/screenshots/settings-light.png" width="210" alt="Ayarlar (Açık tema)"/> | <img src="docs/screenshots/settings-dark.png" width="210" alt="Ayarlar (Koyu tema)"/> |
+| Kaza Havuzu · Açık | Kaza Havuzu · Koyu | Geçmiş Kaza Hesaplayıcı | Ayarlar · Açık |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/qaza-light.png" width="190" alt="Kaza Havuzu (Açık tema)"/> | <img src="docs/screenshots/qaza-dark.png" width="190" alt="Kaza Havuzu (Koyu tema)"/> | <img src="docs/screenshots/calculator-sheet.png" width="190" alt="Geçmiş Kaza Hesaplayıcı"/> | <img src="docs/screenshots/settings-light.png" width="190" alt="Ayarlar (Açık tema)"/> |
 
 </div>
 
@@ -34,9 +34,13 @@
 ## Öne Çıkan Özellikler
 
 ### Yaşayan Gökyüzü Kartları & Akıcı Kaydırma Fiziği
-- **6 Vakit Tam Kapsam:** Sabah, Öğle, İkindi, Akşam, Yatsı ve Vitir — her biri günün o saatine özgü çok katmanlı Canvas gökyüzü illüstrasyonu ve atmosferik renk paletiyle.
+- **6 Vakit Tam Kapsam:** Sabah, Öğle, İkindi, Akşam, Yatsı ve Vitir — açık modda canlı pastel illüstrasyonlar, koyu modda gece parıltılı ayrı animasyonlu Canvas gökyüzü sahneleriyle.
 - **Doğal 3B Dokunma Fiziği:** Tutma noktasına göre eğilen kart perspektifi, hıza duyarlı fırlatma (fling) eşiği ve yumuşak geri dönüş yayları.
 - **Tek Hareketle İşaretleme:** Sağa kaydırarak **Kılındı**, sola kaydırarak **Kaza** olarak işaretle; üst araç çubuğundaki cam **Geri Al** butonuyla anında geri dön veya geçmiş günlere geçip istediğin vakti düzenle.
+
+### Haftalık, Aylık ve Yıllık Özet
+- **3 Dönem Görünümü & Hızlı Geçiş:** **Haftalık** 7×6 yığılı sütun grafiği, **Aylık** 7 sütunlu ısı haritası takvimi ve **Yıllık** 12 aylık performans çubukları. Yıllık görünümde bir aya dokunarak o aya, haftalık/aylık görünümde bir güne dokunarak doğrudan Bugün ekranında o güne atla.
+- **Vakit Bazlı Performans & Seriler:** Seçili dönem için dairesel kılınma oranı halkası, 6 vaktin ayrı ayrı kılınma oranları, kesintisiz 6/6 **Güncel Seri** ve **En Uzun Seri** takibi.
 
 ### Atomik Kaza Havuzu & Geçmiş Kaza Hesaplayıcı
 - **Otomatik Senkronizasyon:** Günlük akışta kaza olarak işaretlenen vakitler anında Kaza Havuzu'na yansır; geri alındığında veya güncellendiğinde havuz tek bir atomik durum indirgeyicisi (`VakitReducer`) üzerinden tutarlı kalır.
@@ -44,7 +48,7 @@
 - **Çok Modlu Hesaplayıcı:** Süre (yıl/ay/gün), tarih aralığı (etkileşimli takvim seçici) veya vakit bazlı manuel giriş; tahmini kılınan oran kaydırıcısı ve mevcut havuza ekleme / değiştirme seçenekleriyle.
 
 ### Gerçek Liquid Glass Tasarım Dili
-- **Glasmio Üzerine Kurulu Arayüz:** Optik kırılma (refraction), progressive edge blur, `ContinuousRoundedRectangle` (squircle) geometri, sürüklenebilir cam alt sekme çubuğu, gruplu listeler, cam anahtarlar, kompakt saat/tarih seçiciler ve net vektör ikonlar.
+- **Glasmio Üzerine Kurulu Arayüz:** Optik kırılma (refraction), progressive edge blur, `ContinuousRoundedRectangle` (squircle) geometri, sürüklenebilir cam alt sekme çubuğu (yatayda sağ kenarda dikey cam menü), sıcak `RenderNode` sekme geçişleri, gruplu listeler, cam anahtarlar ve kompakt saat/tarih seçiciler.
 - **Açık, Koyu ve Sistem Teması:** Tüm yüzeylerde yüksek kontrastlı gündüz ve gece paletleri; hem dikey hem yatay yerleşime uyumlu.
 
 ### Gizlilik Öncelikli & Tamamen Yerel
@@ -96,10 +100,10 @@ cd vakit
 
 ```text
 app/src/main/kotlin/com/salihkartal/vakit/
-├── MainActivity.kt               # Edge-to-edge kabuk, backdrop host & cam alt navigasyon
+├── MainActivity.kt               # Edge-to-edge kabuk, retained tab host & cam navigasyon
 ├── data/
-│   ├── VakitModels.kt            # PrayerType, VakitState, QazaCalculator
-│   ├── VakitReducer.kt           # Atomik günlük kayıt & kaza havuzu durum geçişleri
+│   ├── VakitModels.kt            # PrayerType, VakitState, QazaCalculator & VakitReducer
+│   ├── VakitAnalytics.kt         # Haftalık/aylık/yıllık dönem özetleri ve 6/6 seri hesabı
 │   └── VakitRepository.kt        # DataStore Preferences JSON kalıcılığı
 ├── notification/
 │   ├── ReminderScheduler.kt      # Günlük alarm planlama ve bildirim kanalı
@@ -108,6 +112,7 @@ app/src/main/kotlin/com/salihkartal/vakit/
     ├── VakitViewModel.kt         # Tek yönlü UI durumu ve geri alma yığını
     ├── components/               # Gökyüzü Canvas sanatı, cam navigasyon & rozetler
     ├── today/                    # 3B kart destesi fiziği ve Bugün akışı
+    ├── summary/                  # Haftalık, aylık ve yıllık Özet ekranı
     ├── qaza/                     # Kaza Havuzu ve Geçmiş Kaza Hesaplayıcı sheet
     ├── settings/                 # Gruplu Ayarlar ekranı
     └── theme/                    # Glasmio tema, renk paletleri ve tipografi
