@@ -64,6 +64,7 @@ import com.salihkartal.vakit.ui.components.VakitRightVerticalNavigationBar
 import com.salihkartal.vakit.ui.components.computeVakitLayoutMetrics
 import com.salihkartal.vakit.ui.qaza.QazaScreen
 import com.salihkartal.vakit.ui.settings.SettingsScreen
+import com.salihkartal.vakit.ui.summary.SummaryScreen
 import com.salihkartal.vakit.ui.theme.LocalIsDarkTheme
 import com.salihkartal.vakit.ui.theme.VakitTheme
 import com.salihkartal.vakit.ui.today.TodayScreen
@@ -81,6 +82,7 @@ import io.github.neoruaa.glasmio.scaffold.rememberGlasmioNavigationScrollState
 import io.github.neoruaa.glasmio.ui.GlasmioNavigationBarStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
 
@@ -145,11 +147,13 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
         displayedTabState = displayedTabState,
     )
 
+    val summaryListState = rememberLazyListState()
     val qazaListState = rememberLazyListState()
     val settingsListState = rememberLazyListState()
 
     val activeScrollState = when (displayedTab) {
         VakitTab.TODAY -> null
+        VakitTab.SUMMARY -> summaryListState
         VakitTab.QAZA -> qazaListState
         VakitTab.SETTINGS -> settingsListState
     }
@@ -237,11 +241,18 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
     val onOpenQazaTab: () -> Unit = remember(onSelectTab) {
         { onSelectTab(VakitTab.QAZA) }
     }
-    val onReselectTab: (VakitTab) -> Unit = remember(navigationScrollState, viewModel, qazaListState, settingsListState, scope) {
+    val onOpenDateInToday: (LocalDate) -> Unit = remember(viewModel, onSelectTab) {
+        { date ->
+            viewModel.selectDate(date)
+            onSelectTab(VakitTab.TODAY)
+        }
+    }
+    val onReselectTab: (VakitTab) -> Unit = remember(navigationScrollState, viewModel, summaryListState, qazaListState, settingsListState, scope) {
         { reselected ->
             navigationScrollState.expand()
             when (reselected) {
                 VakitTab.TODAY -> viewModel.selectToday()
+                VakitTab.SUMMARY -> scope.launch { summaryListState.animateScrollToItem(0) }
                 VakitTab.QAZA -> scope.launch { qazaListState.animateScrollToItem(0) }
                 VakitTab.SETTINGS -> scope.launch { settingsListState.animateScrollToItem(0) }
             }
@@ -296,9 +307,11 @@ private fun VakitAppShell(viewModel: VakitViewModel) {
                                 displayedTabState = displayedTabState,
                                 uiState = uiState,
                                 viewModel = viewModel,
+                                summaryListState = summaryListState,
                                 qazaListState = qazaListState,
                                 settingsListState = settingsListState,
                                 onOpenQazaTab = onOpenQazaTab,
+                                onOpenDateInToday = onOpenDateInToday,
                                 contentPadding = contentPadding,
                             )
                         }
@@ -461,9 +474,11 @@ private fun VakitRetainedTabHost(
     displayedTabState: State<VakitTab>,
     uiState: VakitUiState,
     viewModel: VakitViewModel,
+    summaryListState: LazyListState,
     qazaListState: LazyListState,
     settingsListState: LazyListState,
     onOpenQazaTab: () -> Unit,
+    onOpenDateInToday: (LocalDate) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val activeTab = displayedTabState.value
@@ -515,6 +530,32 @@ private fun VakitRetainedTabHost(
                     onJumpToToday = viewModel::selectToday,
                     onOpenQazaTab = onOpenQazaTab,
                     isTabActive = isActive,
+                    contentPadding = contentPadding,
+                )
+            }
+        }
+
+        if (VakitTab.SUMMARY in everMountedTabs) {
+            val isActive = activeTab == VakitTab.SUMMARY
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(if (isActive) 1f else -1f)
+                    .graphicsLayer {
+                        val currentActive = displayedTabState.value == VakitTab.SUMMARY
+                        val prewarming = !currentActive && prewarmStage == 1
+                        alpha = when {
+                            currentActive -> 1f
+                            prewarming -> 0.001f
+                            else -> 0f
+                        }
+                        translationX = if (currentActive || prewarming) 0f else size.width * 2f
+                    },
+            ) {
+                SummaryScreen(
+                    uiState = uiState,
+                    listState = summaryListState,
+                    onOpenDateInToday = onOpenDateInToday,
                     contentPadding = contentPadding,
                 )
             }

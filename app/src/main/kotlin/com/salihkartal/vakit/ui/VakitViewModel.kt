@@ -22,6 +22,7 @@ import java.time.LocalDate
 
 enum class VakitTab(val label: String) {
     TODAY("Bugün"),
+    SUMMARY("Özet"),
     QAZA("Kaza"),
     SETTINGS("Ayarlar"),
 }
@@ -150,6 +151,15 @@ class VakitViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectToday() {
         selectedDateFlow.value = LocalDate.now()
+    }
+
+    fun selectDate(date: LocalDate) {
+        val today = LocalDate.now()
+        selectedDateFlow.value = when {
+            date.isAfter(today) -> today
+            date.isBefore(MIN_SELECTABLE_DATE) -> MIN_SELECTABLE_DATE
+            else -> date
+        }
     }
 
     fun swipePrayer(prayer: PrayerType, prayed: Boolean) {

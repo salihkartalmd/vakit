@@ -26,8 +26,8 @@ android {
     applicationId = "com.salihkartal.vakit"
     minSdk = 31
     targetSdk = 37
-    versionCode = 8
-    versionName = "1.3.3"
+    versionCode = 9
+    versionName = "1.4.0"
   }
 
   signingConfigs {

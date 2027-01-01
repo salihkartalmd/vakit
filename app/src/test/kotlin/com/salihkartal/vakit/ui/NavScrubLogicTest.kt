@@ -21,13 +21,15 @@ class NavScrubLogicTest {
     @Test
     fun vakitRootTabItemsMatchIosNavigationOrderAndLabels() {
         val items = vakitTabItems()
-        assertEquals(3, items.size)
+        assertEquals(4, items.size)
         assertEquals(VakitTab.TODAY, items[0].key)
         assertEquals("Bugün", items[0].label)
-        assertEquals(VakitTab.QAZA, items[1].key)
-        assertEquals("Kaza", items[1].label)
-        assertEquals(VakitTab.SETTINGS, items[2].key)
-        assertEquals("Ayarlar", items[2].label)
+        assertEquals(VakitTab.SUMMARY, items[1].key)
+        assertEquals("Özet", items[1].label)
+        assertEquals(VakitTab.QAZA, items[2].key)
+        assertEquals("Kaza", items[2].label)
+        assertEquals(VakitTab.SETTINGS, items[3].key)
+        assertEquals("Ayarlar", items[3].label)
     }
 
     @Test
@@ -44,13 +46,14 @@ class NavScrubLogicTest {
     @Test
     fun verticalRightNavScrubClampsSafelyAcrossAllItems() {
         val itemHeight = 180f
-        assertEquals(0, resolveVerticalNavTargetIndex(-40f, itemHeight, 3))
-        assertEquals(0, resolveVerticalNavTargetIndex(50f, itemHeight, 3))
-        assertEquals(1, resolveVerticalNavTargetIndex(210f, itemHeight, 3))
-        assertEquals(2, resolveVerticalNavTargetIndex(420f, itemHeight, 3))
-        assertEquals(2, resolveVerticalNavTargetIndex(999f, itemHeight, 3))
-        assertEquals(0, resolveVerticalNavTargetIndex(Float.NaN, itemHeight, 3))
-        assertEquals(0, resolveVerticalNavTargetIndex(100f, 0f, 3))
+        assertEquals(0, resolveVerticalNavTargetIndex(-40f, itemHeight, 4))
+        assertEquals(0, resolveVerticalNavTargetIndex(50f, itemHeight, 4))
+        assertEquals(1, resolveVerticalNavTargetIndex(210f, itemHeight, 4))
+        assertEquals(2, resolveVerticalNavTargetIndex(420f, itemHeight, 4))
+        assertEquals(3, resolveVerticalNavTargetIndex(600f, itemHeight, 4))
+        assertEquals(3, resolveVerticalNavTargetIndex(999f, itemHeight, 4))
+        assertEquals(0, resolveVerticalNavTargetIndex(Float.NaN, itemHeight, 4))
+        assertEquals(0, resolveVerticalNavTargetIndex(100f, 0f, 4))
     }
 
     @Test

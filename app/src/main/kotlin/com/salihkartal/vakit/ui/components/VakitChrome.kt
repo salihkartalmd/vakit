@@ -95,6 +95,11 @@ fun vakitTabItems(): List<GlasmioTabItem<VakitTab>> = listOf(
         symbol = SfSymbol.SquareStackFilled,
     ),
     GlasmioTabItem(
+        key = VakitTab.SUMMARY,
+        label = VakitTab.SUMMARY.label,
+        symbol = SfSymbol.StarFilled,
+    ),
+    GlasmioTabItem(
         key = VakitTab.QAZA,
         label = VakitTab.QAZA.label,
         symbol = SfSymbol.ClockFilled,
@@ -202,7 +207,7 @@ fun VakitRightVerticalNavigationBar(
 
     val railWidth = 74.dp
     val railPadding = 6.dp
-    val itemHeight = 66.dp
+    val itemHeight = 62.dp
     val itemHeightPx = with(density) { itemHeight.toPx() }
     val totalHeight = itemHeight * items.size + railPadding * 2
 
