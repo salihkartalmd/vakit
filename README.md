@@ -2,7 +2,7 @@
 
 # Vakit
 
-**Günlük namaz ve kaza takibi için iOS 27 Liquid Glass estetiğinde yerel Android uygulaması.**
+**Günlük namaz ve kaza takibi için Liquid Glass estetiğinde yerel Android uygulaması.**
 
 [![Platform](https://img.shields.io/badge/Platform-Android%2012%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
@@ -43,8 +43,8 @@
 - **Hızlı Düşüm:** Vakit bazlı tek dokunuşla **`-1 Kıldım`**, tam gün tamamladığında **`1 Gün Düş`** ve üst araç çubuğundan anlık geri alma desteği.
 - **Çok Modlu Hesaplayıcı:** Süre (yıl/ay/gün), tarih aralığı (etkileşimli takvim seçici) veya vakit bazlı manuel giriş; tahmini kılınan oran kaydırıcısı ve mevcut havuza ekleme / değiştirme seçenekleriyle.
 
-### Gerçek Liquid Glass & Native iOS 27 Tasarım Dili
-- **Glasmio Üzerine Kurulu Arayüz:** Optik kırılma (refraction), progressive edge blur, `ContinuousRoundedRectangle` (squircle) geometri, sürüklenebilir cam alt sekme çubuğu, gruplu listeler, cam anahtarlar, kompakt saat/tarih seçiciler ve SF Symbols ikon seti.
+### Gerçek Liquid Glass Tasarım Dili
+- **Glasmio Üzerine Kurulu Arayüz:** Optik kırılma (refraction), progressive edge blur, `ContinuousRoundedRectangle` (squircle) geometri, sürüklenebilir cam alt sekme çubuğu, gruplu listeler, cam anahtarlar, kompakt saat/tarih seçiciler ve net vektör ikonlar.
 - **Açık, Koyu ve Sistem Teması:** Tüm yüzeylerde yüksek kontrastlı gündüz ve gece paletleri; hem dikey hem yatay yerleşime uyumlu.
 
 ### Gizlilik Öncelikli & Tamamen Yerel
@@ -58,7 +58,7 @@
 | Katman | Teknoloji |
 | :--- | :--- |
 | **Dil & Platform** | Kotlin 2.4, Android 12+ (`minSdk 31`, `targetSdk 37`) |
-| **Arayüz & Cam Motoru** | Jetpack Compose, [Glasmio](https://github.com/NEORUAA/Glasmio) (`glasmio-scaffold`, `glasmio-preference`, SF Symbols) |
+| **Arayüz & Cam Motoru** | Jetpack Compose, [Glasmio](https://github.com/NEORUAA/Glasmio) (`glasmio-scaffold`, `glasmio-preference`) |
 | **Durum & Kalıcılık** | UDF / `StateFlow`, Atomik `VakitReducer`, AndroidX DataStore, `kotlinx.serialization` |
 | **Bildirimler** | `AlarmManager` (`setAndAllowWhileIdle`) + `BOOT_COMPLETED` / `TIME_CHANGED` zamanlayıcı |
 | **Derleme & Optimizasyon** | Gradle 9.6, AGP 9.4, R8 tam kod/kaynak küçültme |
@@ -96,7 +96,7 @@ cd vakit
 
 ```text
 app/src/main/kotlin/com/salihkartal/vakit/
-├── MainActivity.kt               # Edge-to-edge kabuk, backdrop host & iOS 27 alt navigasyon
+├── MainActivity.kt               # Edge-to-edge kabuk, backdrop host & cam alt navigasyon
 ├── data/
 │   ├── VakitModels.kt            # PrayerType, VakitState, QazaCalculator
 │   ├── VakitReducer.kt           # Atomik günlük kayıt & kaza havuzu durum geçişleri
@@ -106,10 +106,10 @@ app/src/main/kotlin/com/salihkartal/vakit/
 │   └── ReminderReceiver.kt       # Hatırlatma & yeniden başlatma alıcısı
 └── ui/
     ├── VakitViewModel.kt         # Tek yönlü UI durumu ve geri alma yığını
-    ├── components/               # Gökyüzü Canvas sanatı, iOS cam navigasyon & rozetler
+    ├── components/               # Gökyüzü Canvas sanatı, cam navigasyon & rozetler
     ├── today/                    # 3B kart destesi fiziği ve Bugün akışı
     ├── qaza/                     # Kaza Havuzu ve Geçmiş Kaza Hesaplayıcı sheet
-    ├── settings/                 # Gruplu iOS Ayarlar ekranı
+    ├── settings/                 # Gruplu Ayarlar ekranı
     └── theme/                    # Glasmio tema, renk paletleri ve tipografi
 ```
 
